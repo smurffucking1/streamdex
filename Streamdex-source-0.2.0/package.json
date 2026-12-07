@@ -1,0 +1,83 @@
+{
+  "name": "streamdex",
+  "productName": "Streamdex",
+  "version": "0.2.0",
+  "description": "A Netflix-style desktop browser for movies, TV and anime, powered by TMDB and your own Stremio addons.",
+  "author": "Streamdex contributors",
+  "license": "MIT",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "icon": "powershell -NoProfile -ExecutionPolicy Bypass -File build/make-icon.ps1",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --win",
+    "dist:nsis": "electron-builder --win nsis",
+    "dist:portable": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "koffi": "^3.4.1"
+  },
+  "build": {
+    "appId": "app.streamdex.desktop",
+    "productName": "Streamdex",
+    "copyright": "Copyright © 2026 Streamdex contributors",
+    "asar": true,
+    "npmRebuild": false,
+    "compression": "normal",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "services/**/*",
+      "shared/**/*",
+      "package.json",
+      "LICENSE",
+      "THIRD_PARTY_NOTICES.md"
+    ],
+    "asarUnpack": [
+      "node_modules/koffi/**/*"
+    ],
+    "extraFiles": [
+      { "from": "mpv/mpv.exe", "to": "mpv/mpv.exe" },
+      { "from": "mpv/mpv.com", "to": "mpv/mpv.com" },
+      { "from": "mpv/d3dcompiler_43.dll", "to": "mpv/d3dcompiler_43.dll" },
+      { "from": "mpv/mpv/fonts.conf", "to": "mpv/fonts.conf" },
+      { "from": "LICENSE", "to": "LICENSE" },
+      { "from": "THIRD_PARTY_NOTICES.md", "to": "THIRD_PARTY_NOTICES.md" },
+      { "from": "licenses", "to": "licenses" }
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "artifactName": "Streamdex-Setup-${version}.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Streamdex",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "license": "LICENSE",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true
+    },
+    "portable": {
+      "artifactName": "Streamdex-${version}-portable.${ext}"
+    }
+  }
+}
