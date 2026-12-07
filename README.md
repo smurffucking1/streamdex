@@ -1,3 +1,8 @@
+NOTE FROM CREATOR
+there is no bundled media of any kind; everything is either through localised stremio addons or external (there are options to watch externally on netflix etc)
+
+
+issues can be sent to https://discord.gg/SA56PEFwaz
 # Streamdex
 
 A fast, Netflix-style desktop browser for movies, TV and anime, powered by the TMDB API. It organises your library and plays streams from your own Stremio addons in an embedded mpv player, with a season/episode browser beside the video. On platforms where mpv cannot be embedded, it falls back to an external fullscreen mpv window.
