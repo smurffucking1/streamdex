@@ -137,7 +137,7 @@ function createPlayerWindow({ onKey, onResync } = {}) {
     });
     host.loadURL('data:text/html,<body style="margin:0;background:%23000000;overflow:hidden"></body>').catch(() => {});
     host.on('closed', () => { host = null; widget = 0n; visible = false; });
-    host.on('focus', () => { if (!widget) attach(); raise(); });
+    host.on('focus', () => { resync(); if (!widget) attach(); raise(); });
   }
 
   function setBounds(next) {

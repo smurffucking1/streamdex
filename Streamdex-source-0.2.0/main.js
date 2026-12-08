@@ -175,6 +175,9 @@ function ensureAppFullscreen(win) {
   try { win.setFullScreen(true); } catch { /* ignore */ }
   setTimeout(() => notifyFullscreen(win), 120);
 }
+const appFullscreenState = (win) => !!win && (typeof win.__streamdexWantFullscreen === 'boolean'
+  ? win.__streamdexWantFullscreen
+  : win.isFullScreen());
 
 function createWindow() {
   const isMac = process.platform === 'darwin';
@@ -207,6 +210,21 @@ function createWindow() {
   // Alt-tab can leave a frameless fullscreen window restored; bring the requested state back.
   win.on('focus', () => ensureAppFullscreen(win));
   win.on('restore', () => ensureAppFullscreen(win));
+  // A fullscreen exit while the window is focused is intentional (F, Esc, Win+Down); keep it.
+  // If Windows drops fullscreen while the window is not focused (alt-tab), remember the request
+  // and restore it on focus instead.
+  win.on('enter-full-screen', () => { win.__streamdexWantFullscreen = true; });
+  let lastBlur = 0;
+  win.on('blur', () => { lastBlur = Date.now(); });
+  win.on('leave-full-screen', () => {
+    // Windows can emit leave-full-screen before blur during an alt-tab, so decide after the
+    // focus change has settled: still focused, and not just back from another window, means
+    // the user chose to leave fullscreen.
+    setTimeout(() => {
+      if (win.isDestroyed()) return;
+      if (win.isFocused() && Date.now() - lastBlur > 400) win.__streamdexWantFullscreen = false;
+    }, 350);
+  });
   try { win.webContents.setBackgroundThrottling(false); } catch { /* older Electron */ }
   // Remove the Windows 11 accent border that otherwise outlines frameless/fullscreen windows.
   const clearBorder = () => clearWindowBorder(win);
@@ -544,7 +562,7 @@ ipcMain.handle('play:start', async (e, req) => {
       // The player's fullscreen button/keys act on the Streamdex window, not on mpv's own window.
       if (ev.type === 'fullscreen') {
         const w = BrowserWindow.fromWebContents(sender);
-        if (w && !w.isDestroyed()) setAppFullscreen(w, !w.isFullScreen());
+        if (w && !w.isDestroyed()) setAppFullscreen(w, !appFullscreenState(w));
         return;
       }
       // E in the player: toggle the app's episode drawer without leaving fullscreen.
@@ -642,7 +660,7 @@ ipcMain.handle('win:setTitleBar', () => false);
 ipcMain.handle('win:isFullscreen', (e) => {
   const w = winFrom(e);
   if (!w) return false;
-  return typeof w.__streamdexWantFullscreen === 'boolean' ? w.__streamdexWantFullscreen : w.isFullScreen();
+  return appFullscreenState(w);
 });
 ipcMain.handle('win:setFullscreen', (e, v) => {
   const w = winFrom(e);
@@ -663,7 +681,7 @@ ipcMain.handle('win:toggleFullscreen', (e) => {
   if (!w) return;
   // The native enter/leave events are not reliable for a window that owns a child
   // player surface on Windows; always send the settled state back.
-  setAppFullscreen(w, !w.isFullScreen());
+  setAppFullscreen(w, !appFullscreenState(w));
 });
 ipcMain.handle('win:close', (e) => winFrom(e)?.close());
 
