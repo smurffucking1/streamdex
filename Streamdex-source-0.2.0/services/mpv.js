@@ -59,6 +59,7 @@ function createMpv({ getPath, dirs = [] }) {
   };
   let found = null;          // { bin, version }
   let session = null;
+  let deviceCache = { bin: '', at: 0, list: [] };
 
   // `mpv --audio-device=help` lists the endpoints mpv can actually open (WASAPI on Windows).
   function audioDeviceList(bin) {
@@ -184,7 +185,14 @@ function createMpv({ getPath, dirs = [] }) {
     // Optional explicit output device (Settings → Playback). "auto" and empty both mean the system default.
     const audioDevice = String(opts.audioDevice || '').trim();
     if (audioDevice && audioDevice !== 'auto' && /^[a-z0-9][a-z0-9/_{}.:-]{0,190}$/i.test(audioDevice)) {
-      args.push(`--audio-device=${audioDevice}`);
+      let available = false;
+      try {
+        const devices = await audioDevices();
+        available = devices.some((d) => d.id === audioDevice);
+      } catch { /* fall back to automatic */ }
+      // Never force a missing endpoint: mpv would fail audio initialisation instead of falling
+      // back to the default device, which is exactly the "picture but no sound" symptom.
+      if (available) args.push(`--audio-device=${audioDevice}`);
     }
     for (const [k, v] of Object.entries(opts.headers || {})) args.push(`--http-header-fields-append=${k}: ${v}`);
     // Preferred subtitle language (mpv picks a matching track automatically).
@@ -308,9 +316,13 @@ function createMpv({ getPath, dirs = [] }) {
     return true;
   }
 
-  async function audioDevices() {
+  async function audioDevices(force = false) {
     const f = await locate(false);
-    return f ? audioDeviceList(f.bin) : [];
+    if (!f) return [];
+    if (!force && deviceCache.bin === f.bin && Date.now() - deviceCache.at < 60000) return deviceCache.list;
+    const list = await audioDeviceList(f.bin);
+    deviceCache = { bin: f.bin, at: Date.now(), list };
+    return list;
   }
 
   return { status, detect, start, stop, locate, command, message, cancelNext, isActive: alive, audioDevices };
