@@ -145,7 +145,7 @@ function createPlayerWindow({ onKey, onResync } = {}) {
     if (next && typeof next === 'object') {
       const nx = Math.round(Number(next.x)), ny = Math.round(Number(next.y));
       const nw = Math.round(Number(next.width)), nh = Math.round(Number(next.height));
-      if (Number.isFinite(nx) && Number.isFinite(ny) && Number.isFinite(nw) && Number.isFinite(nh) && nw > 0 && nh > 0) {
+      if (Number.isFinite(nx) && Number.isFinite(ny) && Number.isFinite(nw) && Number.isFinite(nh) && nw >= 8 && nh >= 8) {
         rect = { x: nx, y: ny, width: nw, height: nh };
       }
     }
