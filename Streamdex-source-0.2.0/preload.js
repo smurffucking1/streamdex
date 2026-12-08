@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld('api', {
   assistantClear: call('assistant:clear'),
   assistantMood: call('assistant:mood'),
   mpvStatus: call('mpv:status'),
+  mpvAudioDevices: call('mpv:audioDevices'),
   mpvSetPath: call('mpv:setPath'),
   mpvDetect: call('mpv:detect'),
   mpvBrowse: call('mpv:browse'),
@@ -56,4 +57,5 @@ contextBridge.exposeInMainWorld('api', {
   setTitleBar: call('win:setTitleBar'),
   onFullscreen: (cb) => ipcRenderer.on('win:fullscreen', (_e, v) => cb(v)),
   onMaximized: (cb) => ipcRenderer.on('win:maximized', (_e, v) => cb(v)),
+  onPlayerResync: (cb) => ipcRenderer.on('player:resync', () => cb()),
 });

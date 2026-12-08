@@ -361,6 +361,10 @@
     $('playerSeason').addEventListener('change', (e) => loadSeason(Number(e.target.value)));
     if (window.ResizeObserver) new ResizeObserver(syncBounds).observe($('playerStage'));
     window.addEventListener('resize', syncBounds, { passive: true });
+    // Alt-tab/focus changes can leave the native surface behind; re-measure when the window returns.
+    if (window.api.onPlayerResync) window.api.onPlayerResync(syncBounds);
+    window.addEventListener('focus', syncBounds, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) syncBounds(); });
     // If the app window/ sidebar has focus, still let the native player's keys work.
     document.addEventListener('keydown', (e) => {
       if (!open || e.ctrlKey || e.metaKey || e.altKey) return;

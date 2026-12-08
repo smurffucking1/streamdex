@@ -375,6 +375,12 @@
         <output id="optVolumeOut" for="optVolume">30%</output>
       </label>
       <p class="hint">Used as the starting volume. Changing it here also resets the player’s remembered volume; adjusting it in the player afterwards takes over again.</p>
+      <label class="field">Audio output
+        <select id="audioDevice">
+          <option value="">Automatic (Windows default)</option>
+        </select>
+      </label>
+      <p class="hint">If the player is silent while the picture works, choose the speakers or headphones you actually hear. The list comes from mpv; changes apply the next time the player opens.</p>
       <label class="check-row"><input id="optStreamPicker" type="checkbox" /> Choose a stream before playing</label>
       <p class="hint">When off, <strong>Watch now</strong> starts the first playable stream. When on, it opens the stream list and focuses the first result.</p>
       <h3 class="sub">Next episode</h3>

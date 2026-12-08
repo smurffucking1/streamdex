@@ -95,7 +95,9 @@ The uninstaller does **not** delete it.
   for video.
 
 Changing the UI setting requires a restart. The flip setting applies the next
-time the player opens.
+time the player opens. If playback is silent, choose the output you actually
+hear under **Settings → Playback → Audio output**; Streamdex follows the Windows
+default device otherwise.
 
 ## More documentation
 

@@ -582,6 +582,7 @@ async function load(reset) {
   state.loading = true;
   if (state.view === 'home') setStatus('Loading…');
   $('loadMore').hidden = true;
+  let ok = false;
   try {
     const run = runner(), want = pageSize();
     let fetched = 0;
@@ -603,10 +604,16 @@ async function load(reset) {
     appendCards(batch, state.items.length - batch.length);
     setStatus(state.items.length ? '' : hasMore() ? 'Nothing here yet. Press Load more to keep looking.' : emptyHome());
     $('loadMore').hidden = !hasMore();
+    ok = true;
   } catch (e) {
     if (token === state.token && state.view === 'home') setStatus(e.message, true);
   } finally {
-    if (token === state.token) { state.loading = false; autoLoad(); }
+    if (token === state.token) {
+      state.loading = false;
+      // Do not auto-retry a failed request: with a missing/invalid TMDB key that becomes an
+      // endless microtask loop that freezes the whole window.
+      if (ok) autoLoad();
+    }
   }
 }
 
@@ -774,6 +781,7 @@ function setView(view) {
     refreshKeyStatus(); loadProviders(); refreshAddons(); refreshMapStatus(); refreshMpv();
     syncSettingsOptions();
     refreshVolumeSetting();
+    refreshAudioDevices();
     setSettingsTab(state.settingsTab || shared().settingsTab || 'account', false);
     if (typeof Assistant !== 'undefined') Assistant.refreshMemory();
   } else if (assistant) {
@@ -819,6 +827,9 @@ function setMode(m) {
 
 function needKey() {
   $('keyMsg').textContent = 'Add your TMDB API key to get started.';
+  // Settings itself loads TMDB data (providers), so without this guard a missing key makes
+  // needKey → setView(settings) → loadProviders → needKey loop forever.
+  if (state.view === 'settings') return;
   setView('settings');
 }
 
@@ -2164,6 +2175,24 @@ async function refreshVolumeSetting() {
     $('optVolumeOut').textContent = `${n}%`;
   } catch { /* older preload */ }
 }
+let audioDevicesLoading = false;
+async function refreshAudioDevices() {
+  const sel = $('audioDevice');
+  if (!sel || audioDevicesLoading) return;
+  audioDevicesLoading = true;
+  const saved = String(shared().audioDevice || '');
+  try {
+    const list = await window.api.mpvAudioDevices?.();
+    if (Array.isArray(list) && list.length) {
+      sel.replaceChildren(
+        el('option', { value: '', textContent: 'Automatic (Windows default)' }),
+        ...list.map((d) => el('option', { value: String(d.id), textContent: String(d.name || d.id) })),
+      );
+      sel.value = list.some((d) => String(d.id) === saved) ? saved : '';
+    }
+  } catch { /* mpv is not available yet */ }
+  finally { audioDevicesLoading = false; }
+}
 const savePrefSoon = (timerName, k, v) => {
   // debounced so dragging a slider doesn't write the library file on every tick
   clearTimeout(timerName === 'size' ? sizeTimer : previewTimer);
@@ -2331,6 +2360,11 @@ function bind() {
     saveLib();
     try { window.api.setPlayerVolume?.(v).catch(() => {}); } catch { /* older preload */ }
   });
+  $('audioDevice').addEventListener('change', () => {
+    const v = String($('audioDevice').value || '');
+    shared().audioDevice = v;
+    saveLib();
+  });
 
   // Rail navigation
   $('menu').addEventListener('click', (e) => {
@@ -2365,6 +2399,8 @@ function bind() {
   const setMax = (v) => { winMax = !!v; paintWindowButtons(); };
   window.api.onFullscreen(setFs);
   window.api.isFullscreen().then(setFs);
+  // A missed fullscreen event after alt-tab would leave the wrong window icon; re-check on focus.
+  window.addEventListener('focus', () => { window.api.isFullscreen().then(setFs).catch(() => {}); });
   if (window.api.onMaximized) window.api.onMaximized(setMax);
   if (window.api.isMaximized) window.api.isMaximized().then(setMax);
   $('fsMin').addEventListener('click', () => window.api.minimize());
@@ -2585,6 +2621,7 @@ async function init() {
   $('optVolume').value = String(Number.isFinite(Number(shared().defaultVolume)) ? Math.min(100, Math.max(0, Number(shared().defaultVolume))) : 30);
   $('optVolumeOut').textContent = `${$('optVolume').value}%`;
   refreshVolumeSetting();
+  refreshAudioDevices();
   syncSearchUI();
   state.settingsTab = shared().settingsTab || 'account';
   $('savedSort').value = state.lib.prefs.savedSort || 'recent';

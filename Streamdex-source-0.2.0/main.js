@@ -66,7 +66,17 @@ function forwardPlayerKey(input) {
   return mpv.command('keypress', key);
 }
 // The native video surface. Electron owns the window; mpv renders into it.
-const playerWindow = createPlayerWindow({ onKey: forwardPlayerKey });
+let mainWindow = null;
+const playerWindow = createPlayerWindow({
+  onKey: forwardPlayerKey,
+  // A restore/alt-tab can leave the renderer's layout and the native video out of step, so ask
+  // the page to re-measure its player stage whenever the window settles again.
+  onResync: () => {
+    try {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('player:resync');
+    } catch { /* the window may be closing */ }
+  },
+});
 
 let client = null;
 function getClient() {
@@ -133,13 +143,37 @@ function saveWindowState(win) {
   if (!win || win.isDestroyed() || win.isMinimized()) return;
   const bounds = windowState(win);
   if (!bounds) return;
+  // Prefer the state the user asked for. Windows can briefly drop a fullscreen window during
+  // an alt-tab; saving that transient state made the app reopen windowed next time.
+  const fullscreen = typeof win.__streamdexWantFullscreen === 'boolean'
+    ? win.__streamdexWantFullscreen
+    : win.isFullScreen();
   try {
     writeJson('window.json', {
       bounds,
-      maximized: win.isMaximized(),
-      fullscreen: win.isFullScreen(),
+      maximized: fullscreen ? false : win.isMaximized(),
+      fullscreen,
     });
   } catch { /* not critical */ }
+}
+
+// Fullscreen is owned by the app (the native title bar is hidden), so keep the requested state
+// separate from what Windows reports. Alt-tabbing a frameless window sometimes drops it out of
+// fullscreen without the user asking; restore it when the window is focused again.
+function setAppFullscreen(win, on) {
+  if (!win || win.isDestroyed()) return false;
+  win.__streamdexWantFullscreen = !!on;
+  if (win.isFullScreen() !== !!on) {
+    try { win.setFullScreen(!!on); } catch { /* ignore */ }
+  }
+  setTimeout(() => notifyFullscreen(win), 120);
+  return true;
+}
+function ensureAppFullscreen(win) {
+  if (!win || win.isDestroyed() || win.isMinimized()) return;
+  if (win.__streamdexWantFullscreen !== true || win.isFullScreen()) return;
+  try { win.setFullScreen(true); } catch { /* ignore */ }
+  setTimeout(() => notifyFullscreen(win), 120);
 }
 
 function createWindow() {
@@ -167,6 +201,12 @@ function createWindow() {
     },
   });
   try { win.setMenu(null); win.setMenuBarVisibility(false); } catch { /* not on every platform */ }
+  mainWindow = win;
+  win.__streamdexWantFullscreen = !!(saved && saved.fullscreen);
+  win.on('closed', () => { if (mainWindow === win) mainWindow = null; });
+  // Alt-tab can leave a frameless fullscreen window restored; bring the requested state back.
+  win.on('focus', () => ensureAppFullscreen(win));
+  win.on('restore', () => ensureAppFullscreen(win));
   try { win.webContents.setBackgroundThrottling(false); } catch { /* older Electron */ }
   // Remove the Windows 11 accent border that otherwise outlines frameless/fullscreen windows.
   const clearBorder = () => clearWindowBorder(win);
@@ -188,10 +228,7 @@ function createWindow() {
   win.once('ready-to-show', () => {
     if (!saved) return;
     if (saved.fullscreen) {
-      if (!win.isFullScreen()) {
-        try { win.setFullScreen(true); } catch { /* ignore */ }
-      }
-      setTimeout(() => notifyFullscreen(win), 180);
+      setAppFullscreen(win, true);
     } else if (saved.maximized) {
       try { win.maximize(); } catch { /* ignore */ }
     }
@@ -372,6 +409,8 @@ ipcMain.handle('assistant:mood', (_e, mood) => {
 
 // ----- mpv -----
 ipcMain.handle('mpv:status', () => mpv.status());
+// Audio endpoints mpv can open, for Settings → Playback → Audio output.
+ipcMain.handle('mpv:audioDevices', () => mpv.audioDevices());
 // Auto-detect: forget any saved path and look in PATH and the usual install folders.
 ipcMain.handle('mpv:detect', async () => {
   const conf = readJson('config.json', {});
@@ -490,7 +529,7 @@ ipcMain.handle('play:start', async (e, req) => {
       theme, hasNext: !!req.hasNext, autoNext, tail, lang, wid,
       fullscreen: !embedded, screen: embedded ? null : monitorIndexFor(win),
       ui: shared.playerUi !== false, hwdec, flipNo, logFile: shared.mpvLog ? userFile('mpv.log') : '',
-      creditsAt: creditsLookup(req, ctx), volume: startVolume(),
+      creditsAt: creditsLookup(req, ctx), volume: startVolume(), audioDevice: shared.audioDevice || '',
     }, (ev) => {
       if (ev.type === 'volume') { saveVolume(ev.volume); return; }
       // Back button in the player: tell the renderer to leave the player view, then close mpv.
@@ -505,10 +544,7 @@ ipcMain.handle('play:start', async (e, req) => {
       // The player's fullscreen button/keys act on the Streamdex window, not on mpv's own window.
       if (ev.type === 'fullscreen') {
         const w = BrowserWindow.fromWebContents(sender);
-        if (w && !w.isDestroyed()) {
-          w.setFullScreen(!w.isFullScreen());
-          setTimeout(() => notifyFullscreen(w), 120);
-        }
+        if (w && !w.isDestroyed()) setAppFullscreen(w, !w.isFullScreen());
         return;
       }
       // E in the player: toggle the app's episode drawer without leaving fullscreen.
@@ -603,12 +639,15 @@ const winFrom = (e) => BrowserWindow.fromWebContents(e.sender);
 ipcMain.handle('themes:list', () => ({ themes: THEMES, defaults: DEFAULT_BY_MODE }));
 // Recolours the native window buttons (Windows/Linux overlay) to match the current theme. macOS keeps its traffic lights.
 ipcMain.handle('win:setTitleBar', () => false);
-ipcMain.handle('win:isFullscreen', (e) => !!winFrom(e)?.isFullScreen());
+ipcMain.handle('win:isFullscreen', (e) => {
+  const w = winFrom(e);
+  if (!w) return false;
+  return typeof w.__streamdexWantFullscreen === 'boolean' ? w.__streamdexWantFullscreen : w.isFullScreen();
+});
 ipcMain.handle('win:setFullscreen', (e, v) => {
   const w = winFrom(e);
   if (!w) return false;
-  w.setFullScreen(!!v);
-  setTimeout(() => notifyFullscreen(w), 120);
+  setAppFullscreen(w, !!v);
   return true;
 });
 ipcMain.handle('win:minimize', (e) => winFrom(e)?.minimize());
@@ -622,10 +661,9 @@ ipcMain.handle('win:toggleMaximize', (e) => {
 ipcMain.handle('win:toggleFullscreen', (e) => {
   const w = winFrom(e);
   if (!w) return;
-  w.setFullScreen(!w.isFullScreen());
   // The native enter/leave events are not reliable for a window that owns a child
   // player surface on Windows; always send the settled state back.
-  setTimeout(() => notifyFullscreen(w), 120);
+  setAppFullscreen(w, !w.isFullScreen());
 });
 ipcMain.handle('win:close', (e) => winFrom(e)?.close());
 

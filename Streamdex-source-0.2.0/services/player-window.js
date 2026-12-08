@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 
 // The embedded player surface.
 //
@@ -46,14 +46,15 @@ const clampInt = (v, min, max) => {
 };
 const hwndOf = (buf) => (buf.length >= 8 ? buf.readBigUInt64LE(0) : BigInt(buf.readUInt32LE(0)));
 
-function createPlayerWindow({ onKey } = {}) {
+function createPlayerWindow({ onKey, onResync } = {}) {
   let host = null;
   let mainWin = null;
   let attachedMain = null;
   let widget = 0n;
   let poll = null;
   let visible = false;
-  let rect = null;
+  let rect = null;      // what the renderer asked for (content coordinates)
+  let placed = null;    // what was actually applied after clamping
 
   function hostHandle() {
     if (!host || host.isDestroyed()) return 0n;
@@ -141,20 +142,26 @@ function createPlayerWindow({ onKey } = {}) {
 
   function setBounds(next) {
     if (!mainWin || mainWin.isDestroyed()) return;
+    if (next && typeof next === 'object') {
+      const nx = Math.round(Number(next.x)), ny = Math.round(Number(next.y));
+      const nw = Math.round(Number(next.width)), nh = Math.round(Number(next.height));
+      if (Number.isFinite(nx) && Number.isFinite(ny) && Number.isFinite(nw) && Number.isFinite(nh) && nw > 0 && nh > 0) {
+        rect = { x: nx, y: ny, width: nw, height: nh };
+      }
+    }
+    if (!rect) return;
     const c = mainWin.getContentBounds();
-    const r = next || rect || { x: 0, y: 0, width: c.width, height: c.height };
-    rect = {
-      x: clampInt(r.x, 0, c.width),
-      y: clampInt(r.y, 0, c.height),
-      width: clampInt(r.width, 1, c.width),
-      height: clampInt(r.height, 1, c.height),
-    };
-    // Keep the video inside the content area even if the renderer's layout and the window
-    // bounds are briefly out of step while resizing.
-    rect.width = Math.max(1, Math.min(rect.width, c.width - rect.x));
-    rect.height = Math.max(1, Math.min(rect.height, c.height - rect.y));
+    // Alt-tabbing a frameless fullscreen window can briefly report a 0×0 or 1×1 content area.
+    // Never let that transient state overwrite the renderer's real rectangle, or the video
+    // stays tiny in the top-left corner after the window comes back.
+    if (!c || c.width < 200 || c.height < 150) return;
+    const x = clampInt(rect.x, 0, c.width - 1);
+    const y = clampInt(rect.y, 0, c.height - 1);
+    const width = Math.max(1, Math.min(clampInt(rect.width, 1, c.width), c.width - x));
+    const height = Math.max(1, Math.min(clampInt(rect.height, 1, c.height), c.height - y));
+    placed = { x, y, width, height };
     if (host && !host.isDestroyed()) {
-      host.setBounds({ x: c.x + rect.x, y: c.y + rect.y, width: rect.width, height: rect.height });
+      host.setBounds({ x: c.x + x, y: c.y + y, width, height });
       // Chromium can repaint its surface above mpv after a resize; put mpv back on top.
       setTimeout(raise, 40);
     }
@@ -164,22 +171,33 @@ function createPlayerWindow({ onKey } = {}) {
     if (visible) setBounds(rect);
   }
 
+  // Re-measure after focus/restore/fullscreen changes. Alt-tabbing an embedded player used to
+  // leave a stale (sometimes 1×1) rectangle behind; the renderer's fresh bounds are authoritative.
+  function resync() {
+    if (!visible) return;
+    try { if (onResync) onResync(); } catch { /* ignore */ }
+    sync();
+    setTimeout(sync, 80);
+    setTimeout(sync, 280);
+  }
+
   function watchMain(win) {
     if (!win || win.isDestroyed() || attachedMain === win) return;
     attachedMain = win;
     mainWin = win;
     for (const ev of ['move', 'resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) {
-      win.on(ev, sync);
+      win.on(ev, ev === 'resize' || ev === 'move' ? sync : resync);
     }
     const resume = () => {
       if (!visible || !host || host.isDestroyed()) return;
       if (!host.isVisible()) host.showInactive();
-      sync();
+      resync();
       attach();
       raise();
     };
     win.on('show', resume);
     win.on('restore', resume);
+    win.on('focus', resume);
     win.on('hide', () => { if (host && !host.isDestroyed()) host.hide(); });
     win.on('minimize', () => { if (host && !host.isDestroyed()) host.hide(); });
     win.on('closed', destroy);

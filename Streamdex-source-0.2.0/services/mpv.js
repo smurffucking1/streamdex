@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 const { spawn, execFile } = require('child_process');
 const net = require('net');
 const os = require('os');
@@ -59,6 +59,21 @@ function createMpv({ getPath, dirs = [] }) {
   };
   let found = null;          // { bin, version }
   let session = null;
+
+  // `mpv --audio-device=help` lists the endpoints mpv can actually open (WASAPI on Windows).
+  function audioDeviceList(bin) {
+    return new Promise((resolve) => {
+      execFile(bin, ['--no-config', '--audio-device=help'], { timeout: 8000, windowsHide: true }, (err, stdout) => {
+        const out = String(stdout || '');
+        const devices = [];
+        for (const line of out.split(/\r?\n/)) {
+          const m = /^\s*'([^']+)'\s*(?:\((.*)\))?\s*$/.exec(line);
+          if (m) devices.push({ id: m[1], name: String(m[2] || m[1]).trim() });
+        }
+        resolve(err && !devices.length ? [] : devices);
+      });
+    });
+  }
 
   // Looks at the saved path first, then the usual install locations. GUI apps on macOS don't inherit the shell PATH.
   async function locate(force) {
@@ -164,6 +179,13 @@ function createMpv({ getPath, dirs = [] }) {
     if (Number(opts.start) > 5) args.push(`--start=${Math.floor(Number(opts.start))}`);
     // Remembered volume from the last session (Streamdex saves it whenever you change it in the player).
     if (volArg(opts.volume) !== null) args.push(`--volume=${volArg(opts.volume)}`);
+    // Never start muted: a saved Windows/watch-later mute is a common "the installer has no sound" cause.
+    args.push('--mute=no');
+    // Optional explicit output device (Settings → Playback). "auto" and empty both mean the system default.
+    const audioDevice = String(opts.audioDevice || '').trim();
+    if (audioDevice && audioDevice !== 'auto' && /^[a-z0-9][a-z0-9/_{}.:-]{0,190}$/i.test(audioDevice)) {
+      args.push(`--audio-device=${audioDevice}`);
+    }
     for (const [k, v] of Object.entries(opts.headers || {})) args.push(`--http-header-fields-append=${k}: ${v}`);
     // Preferred subtitle language (mpv picks a matching track automatically).
     const lang = String(opts.lang || '');
@@ -286,7 +308,12 @@ function createMpv({ getPath, dirs = [] }) {
     return true;
   }
 
-  return { status, detect, start, stop, locate, command, message, cancelNext, isActive: alive };
+  async function audioDevices() {
+    const f = await locate(false);
+    return f ? audioDeviceList(f.bin) : [];
+  }
+
+  return { status, detect, start, stop, locate, command, message, cancelNext, isActive: alive, audioDevices };
 }
 
 module.exports = { createMpv };
