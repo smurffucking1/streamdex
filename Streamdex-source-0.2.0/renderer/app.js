@@ -1625,7 +1625,15 @@ function onPlayback(ev) {
   if (ev && ev.type === 'fullscreen') return;
   const c = ev && ev.ctx;
   const L = c && state.store[c.mode];
-  if (!L || !c.k || !c.pk) return;
+  if (!L || !c.k || !c.pk) {
+    // Even without a library context, a final/failed mpv exit must not trap the user in a
+    // black player view with no local controls.
+    if (ev && ev.type === 'ended' && ev.final && !ev.replaced && typeof Player !== 'undefined' && Player.isOpen()) {
+      if (ev.failed) Player.failed('The player closed before the video started. Go back and choose another stream.');
+      else Player.finished();
+    }
+    return;
+  }
   if (ev.type === 'next') { handleNext(ev); return; }
   if (ev.type === 'pick') { handlePick(ev); return; }
   if (ev.type === 'started') {
@@ -1656,7 +1664,9 @@ function onPlayback(ev) {
   clearTimeout(progressSaveTimer);
   if (ev.failed) {
     toast('The player could not play that stream. Try another one.');
-    if (typeof Player !== 'undefined') Player.notice('No video. Try another episode or stream (Other streams in the player).');
+    if (typeof Player !== 'undefined') {
+      Player.failed('The player could not play that stream. It may have expired or the source may be offline.');
+    }
     return;
   }
   let msg = '';

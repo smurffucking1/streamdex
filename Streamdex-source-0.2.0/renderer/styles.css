@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   --bg: #141414;
   --bar: #0b0b0b;
   --panel: #1f1f1f;
@@ -1073,3 +1073,14 @@ body.player-drawer-open .player-drawer { flex-basis: min(360px, 86vw); width: mi
 .player-drawer .player-side-foot { padding: 10px 14px; }
 .player.is-movie .player-drawer { display: none; }
 body.player-fs .player-stage { box-shadow: none; }
+.player-stopped {
+  position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center;
+  padding: 32px; text-align: center;
+  background: radial-gradient(700px 420px at 50% 18%, rgba(255,255,255,.08), transparent 65%), #070708;
+}
+.player-stopped[hidden] { display: none; }
+.player-stopped-card { width: min(470px, 100%); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.player-stopped-card strong { font-size: 22px; line-height: 1.2; letter-spacing: -.02em; }
+.player-stopped-card p { margin: 0; max-width: 42ch; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.player-stopped-card .btn { margin-top: 6px; }
+.player-stopped-card .hint { font-size: 11px; }

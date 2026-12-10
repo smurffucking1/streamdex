@@ -469,6 +469,15 @@
 
   <section class="player" id="player" hidden aria-label="Player">
     <div class="player-stage" id="playerStage"></div>
+    <div class="player-stopped" id="playerStopped" hidden role="alert" aria-live="assertive">
+      <div class="player-stopped-card">
+        <span class="player-kicker">Playback stopped</span>
+        <strong id="playerStoppedTitle">This stream has ended.</strong>
+        <p id="playerStoppedMsg">The player closed before the video finished. You can go back and choose another stream.</p>
+        <button class="btn primary" id="playerStoppedBack" type="button">Back to Streamdex</button>
+        <span class="hint">Or press <kbd>B</kbd> to leave the player.</span>
+      </div>
+    </div>
     <aside class="player-drawer" id="playerSide" aria-label="Episodes">
       <div class="player-drawer-inner">
         <div class="player-side-head">

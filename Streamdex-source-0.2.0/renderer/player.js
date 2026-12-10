@@ -222,6 +222,8 @@
       activeKey = key;
       open = true;
       clearTimeout(closeTimer);
+      const stopped = $('playerStopped');
+      if (stopped) stopped.hidden = true;
       document.body.classList.add('player-open');
       const root = $('player');
       root.hidden = false;
@@ -285,7 +287,10 @@
       syncBounds();
     },
 
-    started() { /* native mpv overlay owns the progress display */ },
+    started() {
+      const stopped = $('playerStopped');
+      if (stopped) stopped.hidden = true;
+    },
 
     progress() { /* native mpv overlay owns the progress display */ },
 
@@ -294,6 +299,21 @@
       setHint('Finished');
       clearTimeout(closeTimer);
       closeTimer = setTimeout(() => { if (open) Player.close(); }, 1400);
+    },
+
+    // A failed stream used to leave a silent black player with no local way out, because B/Esc
+    // were forwarded to an mpv process that had already exited. Surface a real exit.
+    failed(msg) {
+      if (!open) return false;
+      clearTimeout(closeTimer);
+      const title = $('playerStoppedTitle');
+      const body = $('playerStoppedMsg');
+      if (title) title.textContent = 'This stream stopped.';
+      if (body) body.textContent = String(msg || 'The player closed before the video finished. Go back and choose another stream.');
+      const stopped = $('playerStopped');
+      if (stopped) stopped.hidden = false;
+      setHint('Playback stopped');
+      return true;
     },
 
     refresh() {
@@ -329,6 +349,11 @@
       root.classList.remove('is-movie', 'is-tv');
       $('playerEpisodes').replaceChildren();
       $('playerSeason').replaceChildren();
+      const stopped = $('playerStopped');
+      if (stopped) stopped.hidden = true;
+      // Local exits (B, the stopped overlay, a future close button) must stop mpv too,
+      // otherwise the video window goes away but the audio keeps playing.
+      try { api.stopPlayback?.().catch(() => {}); } catch { /* older preload */ }
       api.playerHide().catch(() => {});
       try { api.playerDestroy?.().catch(() => {}); } catch { /* older preload */ }
       // Leaving the player while fullscreen should return to the normal app window.
@@ -358,6 +383,7 @@
       syncBounds();
     });
     $('playerDrawerClose').addEventListener('click', () => setDrawer(false));
+    $('playerStoppedBack').addEventListener('click', () => Player.close());
     $('playerSeason').addEventListener('change', (e) => loadSeason(Number(e.target.value)));
     if (window.ResizeObserver) new ResizeObserver(syncBounds).observe($('playerStage'));
     window.addEventListener('resize', syncBounds, { passive: true });
@@ -368,14 +394,26 @@
     // If the app window/ sidebar has focus, still let the native player's keys work.
     document.addEventListener('keydown', (e) => {
       if (!open || e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (e.target && e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+      // These two must work locally: if mpv has exited, forwarding B/Esc to it does nothing
+      // and the black player view becomes impossible to leave.
+      if (e.key === 'Escape' && !$('playerStopped').hidden) {
+        e.preventDefault();
+        Player.close();
+        return;
+      }
+      if (e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        Player.close();
+        return;
+      }
       if (e.key === 'Escape' && document.body.classList.contains('player-drawer-open')) {
         e.preventDefault();
         setDrawer(false);
         return;
       }
-      const tag = (e.target && e.target.tagName || '').toLowerCase();
-      if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
-      const keys = ['n', 'e', 'c', 'f', 'b', ' ', 'Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Backspace', 'Enter', 'Home', 'End', 'PageUp', 'PageDown'];
+      const keys = ['n', 'e', 'c', 'f', ' ', 'Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Backspace', 'Enter', 'Home', 'End', 'PageUp', 'PageDown'];
       if (!keys.includes(e.key)) return;
       e.preventDefault();
       api.playerKey(e.key).catch(() => {});
