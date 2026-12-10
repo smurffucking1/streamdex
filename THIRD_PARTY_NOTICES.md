@@ -30,6 +30,17 @@ well and must comply with mpv's GPL. The mpv source corresponding to the
 bundled binary is available from the mpv project links above. Keep these
 notices and the `licenses` folder with any redistribution.
 
+## CA certificates (`curl-ca-bundle.crt`)
+
+Streamdex ships a CA certificate bundle next to `mpv.exe` so HTTPS streams from
+debrid and addon hosts verify correctly. The bundle is generated from the
+Mozilla CA certificate store and distributed under the Mozilla Public License
+2.0 (MPL-2.0).
+
+- Bundle: https://curl.se/ca/cacert.pem
+- Mozilla CA store: https://wiki.mozilla.org/CA
+- License text: `licenses/MPL-2.0.txt`
+
 ## TMDB
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.

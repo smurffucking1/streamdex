@@ -7,10 +7,25 @@ const fs = require('fs');
 
 const IS_WIN = process.platform === 'win32';
 // Streamdex's own player UI (animated pause layer, back-to-Streamdex button, "next episode" card). Lives next to this file.
-const UI_SCRIPT = path.join(__dirname, 'streamdex-ui.lua');
+// It is copied to a real file below: mpv is an external process and cannot read a path inside app.asar.
+const UI_SCRIPT_SOURCE = path.join(__dirname, 'streamdex-ui.lua');
 const CANDIDATES = IS_WIN ? ['mpv', 'mpv.exe']
   : process.platform === 'darwin' ? ['mpv', '/opt/homebrew/bin/mpv', '/usr/local/bin/mpv', '/Applications/mpv.app/Contents/MacOS/mpv']
     : ['mpv', '/usr/bin/mpv', '/usr/local/bin/mpv', '/snap/bin/mpv'];
+
+let uiScriptFile = '';
+function uiScriptPath() {
+  if (uiScriptFile && fs.existsSync(uiScriptFile)) return uiScriptFile;
+  try {
+    const data = fs.readFileSync(UI_SCRIPT_SOURCE);
+    const dir = path.join(os.tmpdir(), 'streamdex-ui');
+    fs.mkdirSync(dir, { recursive: true });
+    const out = path.join(dir, `streamdex-ui-${process.pid}.lua`);
+    fs.writeFileSync(out, data);
+    uiScriptFile = out;
+    return out;
+  } catch { return ''; }
+}
 
 const THEME_KEYS = ['accent', 'panel', 'panel2', 'border', 'text', 'muted', 'good'];
 const HEX6 = /^#?[0-9a-f]{6}$/i;
@@ -169,6 +184,11 @@ function createMpv({ getPath, dirs = [] }) {
     const sock = IS_WIN ? `\\\\.\\pipe\\streamdex-mpv-${process.pid}-${Date.now()}`
       : path.join(os.tmpdir(), `streamdex-mpv-${process.pid}-${Date.now()}.sock`);
     const args = [`--input-ipc-server=${sock}`, '--ytdl=no', `--force-media-title=${String(opts.title || 'Streamdex').slice(0, 200)}`];
+    // A CA bundle next to mpv.exe. mpv's built-in store can be older than the certificates
+    // used by debrid/addon hosts (e.g. Google Trust Services roots), which makes HTTPS
+    // streams fail certificate verification even though the same URL opens in a browser.
+    const caFile = path.join(path.dirname(f.bin), 'curl-ca-bundle.crt');
+    if (fs.existsSync(caFile)) args.push(`--tls-ca-file=${caFile}`);
     const wid = widArg(opts.wid);
     if (wid) args.push(`--wid=${wid}`, '--no-border', '--force-window=yes', '--fullscreen=no');
     // Open fullscreen on the same monitor Streamdex is on. Without this mpv uses whichever monitor it likes.
@@ -200,7 +220,8 @@ function createMpv({ getPath, dirs = [] }) {
     if (/^[a-z]{2,3}(-[a-z0-9]+)?$/i.test(lang)) args.push(`--slang=${[...new Set([lang, lang.slice(0, 2)])].join(',')}`);
     // Streamdex's own UI replaces the stock OSC. --load-scripts=no also keeps auto-loaded UIs such as uosc out of
     // these sessions (your normal mpv is unchanged). Delete the next block to go back to plain mpv / uosc.
-    if (opts.ui !== false && fs.existsSync(UI_SCRIPT)) {
+    const uiScript = opts.ui !== false ? uiScriptPath() : '';
+    if (uiScript) {
       const theme = { ...(opts.theme || {}) };
       if (!theme.accent && opts.accent) theme.accent = opts.accent;
       const so = [];
@@ -208,7 +229,7 @@ function createMpv({ getPath, dirs = [] }) {
       so.push(`streamdex-ui-hasnext=${yn(opts.hasNext)}`, `streamdex-ui-autonext=${yn(opts.autoNext)}`,
         `streamdex-ui-tail=${tailSecs(opts.tail)}`, `streamdex-ui-embedded=${yn(!!wid)}`,
         `streamdex-ui-episodes=${yn(!!(opts.ctx && opts.ctx.kind === 'tv'))}`);
-      args.push('--osc=no', '--osd-bar=no', '--load-scripts=no', `--script=${UI_SCRIPT}`, `--script-opts=${so.join(',')}`);
+      args.push('--osc=no', '--osd-bar=no', '--load-scripts=no', `--script=${uiScript}`, `--script-opts=${so.join(',')}`);
     }
     // Windows: the D3D11 flip-model swapchain can flash black in fullscreen when the window loses focus (typical with a second monitor).
     // Windows: the D3D11 flip-model swapchain can flash black in fullscreen when the window loses focus.

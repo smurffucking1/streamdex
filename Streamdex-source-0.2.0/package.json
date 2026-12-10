@@ -49,6 +49,7 @@
       { "from": "mpv/mpv.exe", "to": "mpv/mpv.exe" },
       { "from": "mpv/mpv.com", "to": "mpv/mpv.com" },
       { "from": "mpv/d3dcompiler_43.dll", "to": "mpv/d3dcompiler_43.dll" },
+      { "from": "mpv/curl-ca-bundle.crt", "to": "mpv/curl-ca-bundle.crt" },
       { "from": "mpv/mpv/fonts.conf", "to": "mpv/fonts.conf" },
       { "from": "LICENSE", "to": "LICENSE" },
       { "from": "THIRD_PARTY_NOTICES.md", "to": "THIRD_PARTY_NOTICES.md" },

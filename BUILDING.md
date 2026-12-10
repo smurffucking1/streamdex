@@ -47,6 +47,7 @@ Windows build from <https://mpv.io/installation/> and place these files in
 - `mpv.com`
 - `d3dcompiler_43.dll`
 - `fonts.conf`
+- `curl-ca-bundle.crt` (the Mozilla CA bundle from <https://curl.se/ca/cacert.pem>; without it, some debrid/addon HTTPS hosts fail TLS verification even though they open in a browser)
 
 ## Build the installer and the standalone portable exe
 

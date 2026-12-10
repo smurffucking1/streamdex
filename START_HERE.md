@@ -33,10 +33,13 @@ these files in the `mpv\` folder:
 - `mpv\mpv.com`
 - `mpv\d3dcompiler_43.dll`
 - `mpv\mpv\fonts.conf`
+- `mpv\curl-ca-bundle.crt`
 
 Copy the `mpv` folder from your existing Streamdex installation, or download a
 Windows mpv build from <https://mpv.io/installation/> and arrange the files as
-above.
+above. Keep `curl-ca-bundle.crt` next to `mpv.exe`; without it, some debrid and
+addon HTTPS hosts fail certificate verification in mpv even though the same URL
+opens in a browser.
 
 If you use the packaged installer or portable exe, mpv is already included —
 you can skip this step.
