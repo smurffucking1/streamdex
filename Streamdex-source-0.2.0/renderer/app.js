@@ -314,6 +314,13 @@ function nextUp(k) {
   const done = new Set((rec && rec.done) || []);
   const s = aired.find((n) => !done.has(n));
   if (s == null) return null;
+  const last = rec.last;
+  if (last && !done.has(last.s)) {
+    const got = new Set((state.lib.episodes[k] || {})[last.s] || []);
+    let n = last.e + 1;
+    while (got.has(n)) n++;
+    return { s: last.s, e: n };
+  }
   const seen = new Set((state.lib.episodes[k] || {})[s] || []);
   let e = 1;
   while (seen.has(e)) e++;
@@ -572,12 +579,33 @@ function emptyHome() {
 // Every load adds exactly pageSize() titles (Settings → Browsing) however many are thrown away by "hide watched",
 // the library split or the other filters: TMDB pages are fetched, a few at a time, until there are enough, and
 // whatever is left over waits in state.buffer for the next load.
+const matchCount = () => {
+  if (!state.query || state.searchBy !== 'title') return '';
+  const n = state.items.length;
+  return `${n}${hasMore() ? '+' : ''} title${n === 1 && !hasMore() ? '' : 's'} matching ‘${state.query}’`;
+};
+
+function renderChips() {
+  let box = $('filterChips');
+  if (!box) { box = el('div', { id: 'filterChips', className: 'filterchips' }); $('status').before(box); }
+  const chips = [];
+  for (const [id, name] of [['fType', 'Type'], ['fLang', 'Language'], ['fGenre', 'Genre'], ['fRuntime', 'Runtime'], ['fYearFrom', 'From'], ['fYearTo', 'To'], ['fRating', 'Rating'], ['fVotes', 'Votes'], ['fHide', 'Hide watched'], ['fMine', 'My services']]) {
+    const c = $(id), check = c.type === 'checkbox', sel = c.tagName === 'SELECT';
+    if (check ? !c.checked : sel ? c.selectedIndex <= 0 : !c.value) continue;
+    const label = check ? name : `${name}: ${sel ? c.options[c.selectedIndex].text : c.value}`;
+    const b = el('button', { type: 'button', className: 'chip', textContent: `${label} ✕`, title: `Remove filter: ${label}` });
+    b.addEventListener('click', () => { if (check) c.checked = false; else if (sel) c.selectedIndex = 0; else c.value = ''; onFilterChange(); });
+    chips.push(b);
+  }
+  box.replaceChildren(...chips);
+}
+
 async function load(reset) {
   if (state.loading && !reset) return;
   const token = ++state.token;
   if (reset) {
     state.page = 0; state.totalPages = 1; state.items = []; state.buffer = []; state.seen = new Set();
-    $('grid').replaceChildren(); renderContinue(); renderSourceBar();
+    $('grid').replaceChildren(); renderContinue(); renderSourceBar(); renderChips();
   }
   state.loading = true;
   if (state.view === 'home') setStatus('Loading…');
@@ -602,7 +630,7 @@ async function load(reset) {
     state.items.push(...batch);
     if (state.view !== 'home') return;
     appendCards(batch, state.items.length - batch.length);
-    setStatus(state.items.length ? '' : hasMore() ? 'Nothing here yet. Press Load more to keep looking.' : emptyHome());
+    setStatus(state.items.length ? matchCount() : hasMore() ? 'Nothing here yet. Press Load more to keep looking.' : emptyHome());
     $('loadMore').hidden = !hasMore();
     ok = true;
   } catch (e) {
@@ -966,6 +994,7 @@ async function openDetail(item) {
     const doneSet = () => new Set((state.lib.seasons[k] || {}).done || []);
     const epsOf = (n) => new Set((state.lib.episodes[k] || {})[n] || []);
     const writeEps = (n, set) => {
+      for (const e of set) delete state.lib.progress[`${k}:${n}:${e}`];
       const o = state.lib.episodes[k] || {};
       if (set.size) o[n] = [...set].sort((a, b) => a - b); else delete o[n];
       if (Object.keys(o).length) state.lib.episodes[k] = o; else delete state.lib.episodes[k];
@@ -974,7 +1003,10 @@ async function openDetail(item) {
       if (set.size || state.lib.episodes[k]) state.lib.seasons[k] = { total: airedNums.length, aired: airedNums, done: [...set].sort((a, b) => a - b) };
       else delete state.lib.seasons[k];
     };
-    const resetProgress = () => { delete state.lib.episodes[k]; writeSeasons(new Set()); };
+    const resetProgress = () => {
+      delete state.lib.episodes[k]; writeSeasons(new Set());
+      for (const pk of Object.keys(state.lib.progress)) if (pk === k || pk.startsWith(`${k}:`)) delete state.lib.progress[pk];
+    };
     const cache = {}, pending = new Set();                  // season number -> episode list from TMDB
     const epNums = (n) => (cache[n] && cache[n].length ? cache[n].map((e) => e.episode_number)
       : Array.from({ length: (seasonInfo(n) || {}).episode_count || 0 }, (_, i) => i + 1));
@@ -996,7 +1028,7 @@ async function openDetail(item) {
     seasonBox.hidden = seasons.length < 2;
 
     const sync = () => {
-      const nu = item.kind === 'tv' && has('watching') ? nextUp(k) : null;
+      const nu = item.kind === 'tv' && has('watching') ? continueTarget(item) : null;
       setBtn(watchBtn, 'play', nu ? `Continue S${nu.s}·E${nu.e}` : 'Watch now', false);
       stopBtn.hidden = !has('watching');
       setBtn(listBtn, has('watchlist') ? 'check' : 'plus', 'My list', has('watchlist'));
@@ -1202,7 +1234,7 @@ async function openDetail(item) {
       if (st.title) text.append(el('span', { textContent: st.title }));
       const btn = el('button', { className: 'btn secondary sm', type: 'button' }, icon('play'), 'Play');
       btn.addEventListener('click', () => playStream(st));
-      return el('div', { className: 'stream' }, text, btn);
+      return el('div', { className: 'stream', tabIndex: 0, title: [st.name, st.title].filter(Boolean).join('\n') }, text, btn);
     }
 
     // One small chip per addon: how many playable streams it returned, or why it returned none.
@@ -1330,7 +1362,7 @@ async function openDetail(item) {
       addonFilter = null;
       streamsBox.hidden = false;
       if (item.kind === 'tv') {
-        const n = nextUp(k) || { s: seasons[0] ? seasons[0].season_number : 1, e: 1 };
+        const n = continueTarget(item) || { s: seasons[0] ? seasons[0].season_number : 1, e: 1 };
         selS = n.s; selE = n.e;
       }
       const go = loadStreams();
@@ -1512,13 +1544,17 @@ function markPlayed(c) {
   const ds = new Set((prev && prev.done) || []);
   if ((c.airedEps || []).length && c.airedEps.every((x) => eps.has(x))) ds.add(c.season);
   L.seasons[k] = { total: nums.length, aired: nums, done: [...ds].sort((a, b) => a - b) };
+  if ((c.airedEps || []).includes(c.episode + 1)) L.seasons[k].last = { s: c.season, e: c.episode };
   delete L.watching[k]; delete L.watched[k];
   if (nums.length && nums.every((n) => ds.has(n))) L.watched[k] = c.entry; else L.watching[k] = c.entry;
   return `S${c.season}·E${c.episode} marked as watched`;
 }
 
 // Episodes already counted as watched because the player moved on to the next one at the credits.
-const doneByNext = new Set();
+const counted = new Set();
+const overSince = new Map();
+const MIN_WATCH_SECS = 150;   // shorter clips are usually a source's "unavailable / still downloading" video
+const reachedEnd = (ev, at = 0.9) => ev.dur >= MIN_WATCH_SECS && (ev.eof || ev.pos / ev.dur >= at);
 let nextBusy = false;
 
 // The player asked for the next episode (button, N key, or auto-next at the credits).
@@ -1531,9 +1567,9 @@ async function handleNext(ev) {
   try {
     const L = state.store[c.mode];
     // Reaching the credits (or pressing next late in the episode) counts as watched.
-    if (ev.auto || (ev.dur > 0 && ev.pos / ev.dur >= 0.8)) {
+    if (!counted.has(c.pk) && ev.dur >= MIN_WATCH_SECS && (ev.auto || ev.pos / ev.dur >= 0.8)) {
       delete L.progress[c.pk];
-      doneByNext.add(c.pk);
+      counted.add(c.pk);
       markPlayed(c); saveLib(); refreshLibView();
     }
     await quickPlay(c.entry, n, null, { mode: c.mode, next: true });
@@ -1637,7 +1673,7 @@ function onPlayback(ev) {
   if (ev.type === 'next') { handleNext(ev); return; }
   if (ev.type === 'pick') { handlePick(ev); return; }
   if (ev.type === 'started') {
-    doneByNext.delete(c.pk);
+    counted.delete(c.pk); overSince.delete(c.pk);
     const entry = c.entry || {};
     try { window.api.assistantPlay({ key: c.pk, title: entry.title, kind: c.kind }).catch(() => {}); } catch { /* memory is optional */ }
     if (state.assistant && c.pk) {
@@ -1650,12 +1686,23 @@ function onPlayback(ev) {
     if (typeof Player !== 'undefined') Player.started(ev);
     return;
   }
-  if (doneByNext.has(c.pk)) { if (ev.type === 'ended') doneByNext.delete(c.pk); return; }   // already saved as watched
-  if ((ev.type === 'progress' || ev.type === 'ended') && ev.dur > 0 && ev.pos > 0) {
+  if (counted.has(c.pk) && ev.dur > 0 && ev.pos / ev.dur < 0.8) counted.delete(c.pk);   // rewound to rewatch
+  if (!counted.has(c.pk) && (ev.type === 'progress' || ev.type === 'ended') && ev.dur > 0 && ev.pos > 0) {
     L.progress[c.pk] = { pos: Math.floor(ev.pos), dur: Math.floor(ev.dur), t: Date.now() };
   }
   if (ev.type === 'progress') {
     if (typeof Player !== 'undefined') Player.progress(ev);
+    // Mark watched during playback, once it has stayed past 90% for 5s (so a stray scrub doesn't count).
+    if (!reachedEnd(ev)) overSince.delete(c.pk);
+    else if (!counted.has(c.pk)) {
+      if (!overSince.has(c.pk)) overSince.set(c.pk, Date.now());
+      else if (Date.now() - overSince.get(c.pk) >= 5000) {
+        counted.add(c.pk); delete L.progress[c.pk];
+        toast(markPlayed(c)); saveLib(); refreshLibView();
+        if (typeof Player !== 'undefined') Player.refresh();
+        return;
+      }
+    }
     clearTimeout(progressSaveTimer);
     progressSaveTimer = setTimeout(saveLib, 15000);          // not on every tick
     return;
@@ -1670,7 +1717,8 @@ function onPlayback(ev) {
     return;
   }
   let msg = '';
-  if (ev.eof || (ev.dur > 0 && ev.pos / ev.dur >= 0.9)) { delete L.progress[c.pk]; msg = markPlayed(c); }
+  if (!counted.has(c.pk) && reachedEnd(ev)) { delete L.progress[c.pk]; msg = markPlayed(c); }
+  counted.delete(c.pk); overSince.delete(c.pk);
   saveLib();
   if (msg) toast(msg);
   refreshLibView();
@@ -2451,7 +2499,16 @@ function bind() {
     state.items = [];
     if (state.view !== 'home') setView('home'); else renderHome();
   };
-  $('search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 400); });
+  $('search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 200); });
+  $('search').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    if ($('search').value.trim() !== state.query) { clearTimeout(searchTimer); runSearch(); return; }
+    const first = $('grid').firstElementChild;
+    if (!first) return;
+    const hit = first.matches('button, [tabindex]') ? first : first.querySelector('button, [tabindex]');
+    if (hit) { if (e.key === 'Enter') hit.click(); else hit.focus(); }
+  });
   $('searchBy').addEventListener('change', () => {
     state.searchBy = $('searchBy').value;
     shared().searchBy = state.searchBy;

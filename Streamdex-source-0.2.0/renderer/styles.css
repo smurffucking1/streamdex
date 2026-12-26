@@ -1084,3 +1084,13 @@ body.player-fs .player-stage { box-shadow: none; }
 .player-stopped-card p { margin: 0; max-width: 42ch; color: var(--muted); font-size: 13px; line-height: 1.55; }
 .player-stopped-card .btn { margin-top: 6px; }
 .player-stopped-card .hint { font-size: 11px; }
+
+/* full titles everywhere */
+.stream-text strong { overflow-wrap: anywhere; }
+.stream-text span { max-height: none; overflow: visible; line-height: 1.6; }
+.stream { align-items: flex-start; }
+.stream:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.detail h2 { overflow-wrap: anywhere; }
+.pep strong, .ep-t { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.filterchips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.filterchips:empty { display: none; }

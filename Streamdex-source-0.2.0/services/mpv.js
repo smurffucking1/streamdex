@@ -152,6 +152,7 @@ function createMpv({ getPath, dirs = [] }) {
     s.loads += 1;
     s.ctx = o.ctx; s.emit = emit; s.creditsAt = o.creditsAt || null;
     s.last = { pos: 0, dur: 0, eof: false };
+    s.switching = true;   // until start-file, property changes still belong to the old file
     s.pendingSubs = (o.subs || []).map(httpUrl).filter(Boolean).slice(0, 4);
     clearTimeout(s.nextWatch); s.nextWatch = null;
     const c = (...a) => ipc(s, ...a);
@@ -297,7 +298,9 @@ function createMpv({ getPath, dirs = [] }) {
           const line = buf.slice(0, i); buf = buf.slice(i + 1);
           let m; try { m = JSON.parse(line); } catch { continue; }
           const args = m.event === 'client-message' && Array.isArray(m.args) ? m.args : null;
-          if (m.event === 'file-loaded') onLoaded();
+          if (m.event === 'start-file') s.switching = false;
+          else if (m.event === 'property-change' && s.switching) { /* stale: old file */ }
+          else if (m.event === 'file-loaded') onLoaded();
           else if (args && args.includes('streamdex-back')) send('back');
           else if (args && args.includes('streamdex-fullscreen')) send('fullscreen');
           else if (args && args.includes('streamdex-episodes')) send('episodes');
