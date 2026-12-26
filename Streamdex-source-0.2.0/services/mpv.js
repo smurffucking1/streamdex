@@ -178,7 +178,7 @@ function createMpv({ getPath, dirs = [] }) {
     const url = httpUrl(opts.url);
     if (!url) throw new Error('Only http(s) streams can be played.');
     const f = await locate(false);
-    if (!f) throw new Error('mpv was not found. Install it, or set its path in Settings â†’ Player.');
+    if (!f) throw new Error('mpv was not found. Install it, or set its path in Settings > Player.');
     if (alive() && session.connected && opts.reuse !== false) return load(url, opts, emit);
     stop();
 
@@ -236,7 +236,7 @@ function createMpv({ getPath, dirs = [] }) {
     // Windows: the D3D11 flip-model swapchain can flash black in fullscreen when the window loses focus.
     // In an embedded child window it can make the whole video output black, so leave the flip model alone there.
     if (IS_WIN && (!wid || opts.flipNo)) args.push('--d3d11-flip=no');
-    // Troubleshooting switches (Settings â†’ Player). Without them mpv uses your mpv.conf as before.
+    // Troubleshooting switches (Settings > Player). Without them mpv uses your mpv.conf as before.
     if (['auto-safe', 'auto-copy', 'no'].includes(opts.hwdec)) args.push(`--hwdec=${opts.hwdec}`);
     if (opts.logFile) args.push(`--log-file=${opts.logFile}`, '--msg-level=all=v');
     args.push('--', url);

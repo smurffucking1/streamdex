@@ -685,6 +685,13 @@ ipcMain.handle('win:toggleFullscreen', (e) => {
 });
 ipcMain.handle('win:close', (e) => winFrom(e)?.close());
 
+// A second copy would fight the first over the cache and library files, so focus the running one instead.
+if (!app.requestSingleInstanceLock()) app.exit(0);
+app.on('second-instance', () => {
+  const [w] = BrowserWindow.getAllWindows().filter((x) => !x.getParentWindow());
+  if (w) { if (w.isMinimized()) w.restore(); w.focus(); }
+});
+
 app.whenReady().then(() => {
   // Windows/Linux: no application menu and no title bar. macOS keeps its normal app menu and traffic lights.
   if (process.platform !== 'darwin') Menu.setApplicationMenu(null);

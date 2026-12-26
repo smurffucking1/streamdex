@@ -370,7 +370,7 @@ function continueButton(item) {
   const t = continueTarget(item);
   if (!t) return null;
   const tv = item.kind === 'tv';
-  const label = tv ? `Continue S${t.s}·E${t.e}` : (t.p ? 'Resume' : 'Play');
+  const label = tv ? `S${t.s}·E${t.e}` : (t.p ? 'Resume' : 'Play');
   const b = el('button', { className: 'qcont', type: 'button' }, icon('play'), el('span', { textContent: label }));
   b.title = t.p ? `${label} (resumes at ${fmtTime(t.p.pos)})` : label;
   b.setAttribute('aria-label', b.title);
@@ -520,7 +520,7 @@ function card(item, rank, opts = {}) {
   }
   c.append(el('div', { className: 'title', textContent: item.title }));
   c.append(el('div', { className: 'cardmeta', textContent: [(item.date || '').slice(0, 4), item.kind === 'tv' ? 'Series' : 'Movie', avail[availKey(k)] ? `${avail[availKey(k)]} streams` : ''].filter(Boolean).join(' · ') }));
-  if (opts.next) c.append(el('div', { className: 'next', textContent: `Next: S${opts.next.s}·E${opts.next.e}` }));
+  if (opts.next) c.append(el('div', { className: 'next', textContent: `${opts.next.p ? 'Resume' : 'Next'}: S${opts.next.s}·E${opts.next.e}` }));
   c.addEventListener('click', () => openDetail(item));
   c.addEventListener('keydown', (e) => {
     if (e.target === c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(item); }
@@ -544,7 +544,7 @@ function renderContinue() {
   const show = state.view === 'home' && !state.query && !state.source && items.length > 0;
   $('continue').hidden = !show;
   if (show) syncRail();
-  $('rail').replaceChildren(...(show ? items.map((it) => card(it, null, { next: it.kind === 'tv' ? nextUp(key(it)) : null })) : []));
+  $('rail').replaceChildren(...(show ? items.map((it) => card(it, null, { next: it.kind === 'tv' ? continueTarget(it) : null })) : []));
 }
 
 function appendCards(items, offset) {

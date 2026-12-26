@@ -1114,3 +1114,11 @@ body.player-fs .player-stage { box-shadow: none; }
 .shortcuts::backdrop { background: #000a; }
 .shortcuts div { display: flex; justify-content: space-between; gap: 24px; padding: 6px 0; }
 .shortcuts form { margin-top: 12px; text-align: right; }
+
+/* card alignment, drawer summaries */
+.card .title { margin: 11px 11px 4px; padding: 0; line-height: 1.35; height: 2.7em; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cardmeta { padding-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .next { padding-bottom: 10px; }
+.player-side-title strong, .player-drawer-sub { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.pep-info { padding: 8px 12px 12px 42px; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+.pep-info p { margin: 0 0 10px; }

@@ -100,6 +100,7 @@
     return p && p.dur > 0 ? p : null;
   }
 
+  let expanded = '';
   function renderSeason() {
     const list = seasonCache.get(season) || [];
     const box = $('playerEpisodes');
@@ -124,7 +125,7 @@
       if (ep.runtime) meta.push(`${ep.runtime}m`);
       if (ep.air_date) meta.push(ep.air_date.slice(0, 10));
       if (meta.length) body.append(el('span', { className: 'pep-meta', textContent: meta.join(' · ') }));
-      if (prog) {
+      if (prog && !(watched && prog.pos / prog.dur < 0.05)) {
         const pct = Math.max(2, Math.min(100, Math.round((100 * prog.pos) / prog.dur)));
         const bar = el('span', { className: 'pep-progress' }, el('i'));
         bar.firstChild.style.width = `${pct}%`;
@@ -133,13 +134,22 @@
       row.append(body);
       if (watched) row.append(el('span', { className: 'pep-check', textContent: '✓' }));
       else if (active) row.append(el('span', { className: 'pep-live', textContent: 'PLAYING' }));
-      row.addEventListener('click', () => playEpisode(n));
-      return row;
+      const id = `${kOf()}:${season}:${n}`, isOpen = expanded === id;
+      row.setAttribute('aria-expanded', String(isOpen));
+      row.addEventListener('click', () => { expanded = isOpen ? '' : id; renderSeason(); });
+      if (!isOpen) return row;
+      const info = el('div', { className: 'pep-info' }, el('p', { textContent: ep.overview || 'No summary available for this episode yet.' }));
+      if (!(ctx && season === ctx.season && n === ctx.episode)) {
+        const play = el('button', { className: 'btn primary sm', type: 'button', textContent: prog ? 'Resume episode' : 'Play episode' });
+        play.addEventListener('click', () => playEpisode(n));
+        info.append(play);
+      }
+      return el('div', {}, row, info);
     });
     box.replaceChildren(...rows);
     $('playerSideFoot').textContent = `${done.size} of ${list.length} watched`;
     requestAnimationFrame(() => {
-      const a = box.querySelector('.pep.active');
+      const a = box.querySelector('.pep[aria-expanded="true"]') || box.querySelector('.pep.active');
       if (a) a.scrollIntoView({ block: 'nearest' });
     });
   }
