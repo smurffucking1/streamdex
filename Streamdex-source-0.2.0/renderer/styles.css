@@ -1127,3 +1127,10 @@ body.player-fs .player-stage { box-shadow: none; }
 .continue { margin-inline: -16px; padding-inline: 16px; }
 .rail { gap: 18px; }
 .card .title { padding: 0; min-height: 0; flex: none; height: 2.7em; max-height: 2.7em; box-sizing: content-box; }
+
+.pep[aria-pressed="true"] { background: rgba(255,255,255,.08); }
+.pep-card { flex: none; margin: 0 8px 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.pep-card[hidden] { display: none; }
+.pep-card strong { display: block; font-size: 13px; overflow-wrap: anywhere; }
+.pep-card p { margin: 6px 0 10px; max-height: 7.5em; overflow-y: auto; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.pep-card-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

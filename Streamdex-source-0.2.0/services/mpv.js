@@ -41,6 +41,8 @@ const widArg = (v) => {
   return /^\d{1,20}$/.test(s) && s !== '0' ? s : '';
 };
 
+const audioList = (v) => (/^[a-z]{2,3}(,[a-z]{2,3})*$/.test(String(v || '')) ? String(v) : '');
+
 function probe(bin) {
   return new Promise((resolve) => {
     execFile(bin, ['--version'], { timeout: 20000, windowsHide: true }, (err, stdout) => {
@@ -163,6 +165,8 @@ function createMpv({ getPath, dirs = [] }) {
     c('script-message', 'streamdex-hasnext', yn(o.hasNext));
     c('script-message', 'streamdex-autonext', yn(o.autoNext));
     c('script-message', 'streamdex-tail', String(tailSecs(o.tail)));
+    c('set_property', 'alang', audioList(o.audioLang).split(',').filter(Boolean));
+    if (audioList(o.audioLang)) c('set_property', 'aid', 'auto');
     c('loadfile', url, 'replace');
     c('set_property', 'pause', false);
     return true;
@@ -218,6 +222,8 @@ function createMpv({ getPath, dirs = [] }) {
     for (const [k, v] of Object.entries(opts.headers || {})) args.push(`--http-header-fields-append=${k}: ${v}`);
     // Preferred subtitle language (mpv picks a matching track automatically).
     const lang = String(opts.lang || '');
+    const alang = audioList(opts.audioLang);
+    if (alang) args.push(`--alang=${alang}`);
     if (/^[a-z]{2,3}(-[a-z0-9]+)?$/i.test(lang)) args.push(`--slang=${[...new Set([lang, lang.slice(0, 2)])].join(',')}`);
     // Streamdex's own UI replaces the stock OSC. --load-scripts=no also keeps auto-loaded UIs such as uosc out of
     // these sessions (your normal mpv is unchanged). Delete the next block to go back to plain mpv / uosc.

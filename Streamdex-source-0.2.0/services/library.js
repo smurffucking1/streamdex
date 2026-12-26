@@ -6,7 +6,7 @@
 
 const BUCKETS = ['watchlist', 'watching', 'watched', 'recents', 'seasons', 'episodes', 'ratings', 'seasonRatings', 'fresh', 'progress', 'overrides'];
 const ITEM_BUCKETS = ['watchlist', 'watching', 'watched', 'recents'];
-const SHARED_PREFS = ['region', 'providers', 'cardSize', 'previewWidth', 'hideWatchedDefault', 'subLang', 'theme', 'autoNext', 'creditsTail'];
+const SHARED_PREFS = ['region', 'providers', 'cardSize', 'previewWidth', 'hideWatchedDefault', 'subLang', 'audioMain', 'audioAnime', 'theme', 'autoNext', 'creditsTail'];
 const MODES = ['main', 'anime'];
 
 const emptyLib = () => {

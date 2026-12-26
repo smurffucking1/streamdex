@@ -110,3 +110,4 @@ Bundled mpv is GPL-2.0-or-later; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICE
 - Search: faster as-you-type, Enter / Down arrow from the search box, result count, removable filter chips.
 - UI pass: card year/type/stream count, Continue watching panel, stream sorting and addon headers, jump buttons on title pages, `?` shortcuts help.
 - Smaller pause button, episode summaries in the player drawer, aligned cards, single app instance, longer mpv detection timeout.
+- Default audio language for Movies & TV and Anime (Settings); episode summaries in a fixed card, with playback only from its button.

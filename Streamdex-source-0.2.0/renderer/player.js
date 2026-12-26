@@ -100,7 +100,24 @@
     return p && p.dur > 0 ? p : null;
   }
 
-  let expanded = '';
+  let expanded = '', scrolledFor = '';
+  function renderCard(picked) {
+    let card = $('pepCard');
+    if (!card) { card = el('div', { id: 'pepCard', className: 'pep-card' }); $('playerEpisodes').after(card); }
+    card.hidden = !picked;
+    if (!picked) return;
+    const { ep, n, prog } = picked;
+    const close = el('button', { className: 'link', type: 'button', textContent: 'Hide' });
+    close.addEventListener('click', () => { expanded = ''; renderSeason(); });
+    const foot = el('div', { className: 'pep-card-actions' }, close);
+    if (!(ctx && season === ctx.season && n === ctx.episode)) {
+      const play = el('button', { className: 'btn primary sm', type: 'button', textContent: prog ? 'Resume episode' : 'Play episode' });
+      play.addEventListener('click', () => playEpisode(n));
+      foot.append(play);
+    }
+    card.replaceChildren(el('strong', { textContent: `E${n} · ${ep.name || `Episode ${n}`}` }),
+      el('p', { textContent: ep.overview || 'No summary available for this episode yet.' }), foot);
+  }
   function renderSeason() {
     const list = seasonCache.get(season) || [];
     const box = $('playerEpisodes');
@@ -111,6 +128,8 @@
       return;
     }
     const done = watchedSet(season);
+    let picked = null;
+    const scrolled = box.scrollTop, spot = `${kOf()}:${season}:${current}`;
     const rows = list.map((ep) => {
       const n = ep.episode_number;
       const watched = done.has(n);
@@ -135,21 +154,19 @@
       if (watched) row.append(el('span', { className: 'pep-check', textContent: '✓' }));
       else if (active) row.append(el('span', { className: 'pep-live', textContent: 'PLAYING' }));
       const id = `${kOf()}:${season}:${n}`, isOpen = expanded === id;
-      row.setAttribute('aria-expanded', String(isOpen));
-      row.addEventListener('click', () => { expanded = isOpen ? '' : id; renderSeason(); });
-      if (!isOpen) return row;
-      const info = el('div', { className: 'pep-info' }, el('p', { textContent: ep.overview || 'No summary available for this episode yet.' }));
-      if (!(ctx && season === ctx.season && n === ctx.episode)) {
-        const play = el('button', { className: 'btn primary sm', type: 'button', textContent: prog ? 'Resume episode' : 'Play episode' });
-        play.addEventListener('click', () => playEpisode(n));
-        info.append(play);
-      }
-      return el('div', {}, row, info);
+      row.setAttribute('aria-pressed', String(expanded === id));
+      if (expanded === id) picked = { ep, n, prog };
+      row.addEventListener('click', () => { expanded = id; renderSeason(); });
+      return row;
     });
     box.replaceChildren(...rows);
+    box.scrollTop = scrolled;
+    renderCard(picked);
     $('playerSideFoot').textContent = `${done.size} of ${list.length} watched`;
     requestAnimationFrame(() => {
-      const a = box.querySelector('.pep[aria-expanded="true"]') || box.querySelector('.pep.active');
+      if (spot === scrolledFor) return;          // don't move the list while someone is reading
+      scrolledFor = spot;
+      const a = box.querySelector('.pep.active');
       if (a) a.scrollIntoView({ block: 'nearest' });
     });
   }
@@ -177,6 +194,7 @@
     season = Number(n) || 1;
     $('playerSeason').value = String(season);
     $('playerEpisodes').replaceChildren(el('p', { className: 'player-empty', textContent: 'Loading episodes…' }));
+    renderCard(null);
     try {
       if (force) seasonCache.delete(season);
       await getSeason(season);

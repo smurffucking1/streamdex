@@ -545,6 +545,7 @@ ipcMain.handle('play:start', async (e, req) => {
     await mpv.start({
       url: req.stream.url, title: mediaTitle, headers: cleanHeaders(req.stream.headers), subs, start: Number(req.start) || 0, ctx,
       theme, hasNext: !!req.hasNext, autoNext, tail, lang, wid,
+      audioLang: String((ctx.mode === 'anime' ? shared.audioAnime : shared.audioMain) || ''),
       fullscreen: !embedded, screen: embedded ? null : monitorIndexFor(win),
       ui: shared.playerUi !== false, hwdec, flipNo, logFile: shared.mpvLog ? userFile('mpv.log') : '',
       creditsAt: creditsLookup(req, ctx), volume: startVolume(), audioDevice: shared.audioDevice || '',

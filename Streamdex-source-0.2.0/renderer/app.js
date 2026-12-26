@@ -1878,6 +1878,7 @@ async function refreshMpv() {
     $('mpvMsg').textContent = mpvMessage(st);
   } catch { /* leave as is */ }
   $('subLang').value = shared().subLang || '';
+  for (const id of ['audioMain', 'audioAnime']) $(id).value = shared()[id] || '';
   $('optAutoNext').checked = shared().autoNext !== false;
   $('optStreamPicker').checked = shared().streamPicker !== false;
   $('creditsTail').value = shared().creditsTail != null ? shared().creditsTail : 60;
@@ -2373,6 +2374,7 @@ function bind() {
       $('mpvMsg').textContent = st.found ? mpvMessage(st) : 'Could not find mpv in PATH or the usual install folders. Use Browse… to pick it.';
     } catch (err) { $('mpvMsg').textContent = cleanErr(err); }
   });
+  for (const id of ['audioMain', 'audioAnime']) $(id).addEventListener('change', () => { shared()[id] = $(id).value; saveLib(); });
   $('subLang').addEventListener('change', () => {
     shared().subLang = $('subLang').value.trim().toLowerCase();
     saveLib();
