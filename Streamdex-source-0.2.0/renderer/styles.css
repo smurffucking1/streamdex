@@ -1094,3 +1094,23 @@ body.player-fs .player-stage { box-shadow: none; }
 .pep strong, .ep-t { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .filterchips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .filterchips:empty { display: none; }
+
+/* refresh */
+.grid { gap: 28px 18px; }
+.card .title { padding-bottom: 3px; }
+.cardmeta { padding: 0 11px 12px; font-size: 12px; color: var(--muted); }
+.continue { padding: 14px 16px 6px; margin-bottom: 30px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.continue h2 { font-size: 21px; }
+.detail .body > p { font-size: 15px; margin-bottom: 8px; }
+.actions { gap: 8px; margin: 14px 0; }
+.actions .btn { height: 36px; padding-block: 0; }
+.similar { margin-top: 26px; scroll-margin-top: 16px; }
+.streams-head .mini-select:first-of-type { margin-left: auto; }
+.stream-group, .group-toggle { display: block; width: 100%; text-align: left; margin-top: 16px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text); }
+.stream { padding: 12px 4px; }
+.pick-slot { align-self: flex-start; padding: 4px 9px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 18%, transparent); letter-spacing: 0; text-transform: none; font-size: 12px; }
+.pick-pitch { font-size: 16px; }
+.shortcuts { min-width: min(360px, 90vw); border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); }
+.shortcuts::backdrop { background: #000a; }
+.shortcuts div { display: flex; justify-content: space-between; gap: 24px; padding: 6px 0; }
+.shortcuts form { margin-top: 12px; text-align: right; }

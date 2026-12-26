@@ -114,3 +114,4 @@ Bundled mpv is GPL-2.0-or-later; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICE
 - Episode tracking: late events from the previous file no longer count against the next episode; episodes are marked watched during playback (past 90% for 5s); clips under 2.5 minutes are never marked; the title page continues from the same episode as the poster button.
 - Stream names and details are shown in full, with a tooltip and keyboard focus.
 - Search: faster as-you-type, Enter / Down arrow from the search box, result count, removable filter chips.
+- UI pass: card year/type/stream count, Continue watching panel, stream sorting and addon headers, jump buttons on title pages, `?` shortcuts help.

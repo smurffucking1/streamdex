@@ -457,6 +457,39 @@ function quickActions(item) {
   return wrap;
 }
 
+// Stream counts seen for titles that have been looked up (cards don't query addons on their own).
+const availKey = (k) => `${state.store.mode}:${k}`;
+const avail = (() => { try { return JSON.parse(localStorage.getItem('avail')) || {}; } catch { return {}; } })();
+function noteAvail(k, res) {
+  const n = ((res && res.groups) || []).reduce((t, g) => t + g.streams.filter((x) => x.url).length, 0);
+  if (n) avail[availKey(k)] = n; else delete avail[availKey(k)];
+  try { localStorage.setItem('avail', JSON.stringify(avail)); } catch { /* optional */ }
+}
+
+// Stream sorting. Addon order is the default.
+let streamSort = 'addon';
+const streamText = (st) => `${st.name || ''} ${st.title || ''}`;
+const resOf = (st) => { const m = streamText(st).match(/\b(2160|1440|1080|720|480)p\b|\b4k\b/i); return m ? Number(m[1] || 2160) : 0; };
+const sizeOf = (st) => { const m = streamText(st).match(/([\d.]+)\s*(GB|MB)\b/i); return m ? Number(m[1]) * (m[2].toUpperCase() === 'GB' ? 1024 : 1) : 0; };
+const rateOf = (st) => { const m = streamText(st).match(/([\d.]+)\s*Mbps/i); return m ? Number(m[1]) : 0; };
+const sortGroups = (groups) => {
+  const by = { res: resOf, size: sizeOf, rate: rateOf }[streamSort];
+  return by ? groups.map((g) => ({ ...g, streams: [...g.streams].sort((a, b) => by(b) - by(a)) })) : groups;
+};
+
+function showShortcuts() {
+  let d = $('shortcuts');
+  if (!d) {
+    d = el('dialog', { id: 'shortcuts', className: 'shortcuts' }, el('h3', { textContent: 'Keyboard shortcuts' }));
+    for (const [keys, what] of [['/', 'Search'], ['Enter', 'Open first result'], ['↓ and arrows', 'Move through results'], ['F', 'Filters'], ['M', 'Movies & TV / Anime'], ['?', 'This help'], ['Player: N', 'Next episode'], ['Player: E', 'Episodes'], ['Player: C', 'Subtitles'], ['Player: F', 'Fullscreen'], ['Player: B', 'Back']]) {
+      d.append(el('div', {}, el('kbd', { textContent: keys }), el('span', { textContent: what })));
+    }
+    d.append(el('form', { method: 'dialog' }, el('button', { className: 'btn secondary sm', textContent: 'Close' })));
+    document.body.append(d);
+  }
+  if (!d.open) d.showModal();
+}
+
 function card(item, rank, opts = {}) {
   const k = key(item);
   // A div rather than a button, because the quick-action buttons live inside it
@@ -486,6 +519,7 @@ function card(item, rank, opts = {}) {
     c.append(el('span', { className: 'progress', title: `${sp.done.length} of ${sp.total} seasons watched` }, fill));
   }
   c.append(el('div', { className: 'title', textContent: item.title }));
+  c.append(el('div', { className: 'cardmeta', textContent: [(item.date || '').slice(0, 4), item.kind === 'tv' ? 'Series' : 'Movie', avail[availKey(k)] ? `${avail[availKey(k)]} streams` : ''].filter(Boolean).join(' · ') }));
   if (opts.next) c.append(el('div', { className: 'next', textContent: `Next: S${opts.next.s}·E${opts.next.e}` }));
   c.addEventListener('click', () => openDetail(item));
   c.addEventListener('keydown', (e) => {
@@ -1265,7 +1299,8 @@ async function openDetail(item) {
     }
 
     // The first playable stream on its own, with the rest behind "Show other streams", one collapsible section per addon.
-    function streamList(groups) {
+    function streamList(rawGroups) {
+      const groups = sortGroups(rawGroups);
       const direct = groups.filter((g) => g.streams.some((x) => x.url) && (!addonFilter || g.addon === addonFilter));
       const first = direct[0] && direct[0].streams.find((x) => x.url);
       if (!first) return [];
@@ -1318,6 +1353,11 @@ async function openDetail(item) {
 
     function renderStreams() {
       const head = el('div', { className: 'streams-head' }, el('h3', { textContent: 'Streams' }));
+      const sortSel = el('select', { className: 'mini-select', title: 'Sort streams' });
+      for (const [v, t] of [['addon', 'Addon order'], ['res', 'Resolution'], ['rate', 'Bitrate'], ['size', 'File size']]) sortSel.append(el('option', { value: v, textContent: t }));
+      sortSel.value = streamSort;
+      sortSel.addEventListener('change', () => { streamSort = sortSel.value; renderStreams(); });
+      head.append(sortSel);
       if (item.kind === 'tv' && seasons.length) head.append(streamPicker());
       const parts = [head];
       const p = state.lib.progress[progKey()];
@@ -1353,6 +1393,7 @@ async function openDetail(item) {
         });
         if (my !== streamToken) return;
         streamState = { res };
+        noteAvail(k, res);
       } catch (e) { if (my !== streamToken) return; streamState = { error: cleanErr(e) }; }
       finally { streamSinks.delete(rid); }
       renderStreams();
@@ -1481,6 +1522,11 @@ async function openDetail(item) {
 
     const actionsRow = el('div', { className: 'actions' }, watchBtn, stopBtn, listBtn, doneBtn);
     if (trailer) actionsRow.append(trailerBtn);
+    for (const [label, target] of [['Where to watch', () => where], ['More like this', () => body.querySelector('.similar.recs')]]) {
+      const b = el('button', { className: 'btn ghost sm', type: 'button', textContent: label });
+      b.addEventListener('click', () => { const t = target(); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+      actionsRow.append(b);
+    }
     actionsRow.append(links);
 
     const body = el('div', { className: 'body' },
@@ -1522,7 +1568,7 @@ async function openDetail(item) {
         b.addEventListener('click', () => openDetail(normalize(r, item.kind)));
         row.append(b);
       }
-      body.append(el('div', { className: 'similar' }, el('h3', { textContent: 'More like this' }), row));
+      body.append(el('div', { className: 'similar recs' }, el('h3', { textContent: 'More like this' }), row));
     }
 
     scroller.replaceChildren(el('div', { className: 'detail' }, hero, body));
@@ -2622,7 +2668,8 @@ function bind() {
     if (typeof Player !== 'undefined' && Player.isOpen()) return;   // the host forwards player keys to mpv
     const tag = (e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-    if (e.key === '/') { e.preventDefault(); $('search').focus(); $('search').select(); }
+    if (e.key === '?') { e.preventDefault(); showShortcuts(); }
+    else if (e.key === '/') { e.preventDefault(); $('search').focus(); $('search').select(); }
     else if (e.key === 'm' || e.key === 'M') setMode(inAnime() ? 'main' : 'anime');
     else if ((e.key === 'f' || e.key === 'F') && !$('filterwrap').hidden) {
       e.preventDefault(); setFilterOpen(!$('filterwrap').classList.contains('open'));

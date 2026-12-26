@@ -74,7 +74,7 @@
       return;
     }
     const ep = currentEpisode();
-    if ($('playerDrawerSub')) $('playerDrawerSub').textContent = `S${season} · E${current}${ep && ep.name ? ` · ${ep.name}` : ''}`;
+    if ($('playerDrawerSub')) $('playerDrawerSub').textContent = `S${season} · E${current} · ${(seasonCache.get(season) || []).length} episodes${ep && ep.name ? ` · ${ep.name}` : ''}`;
   }
 
   function currentEpisode() {
