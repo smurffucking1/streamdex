@@ -43,7 +43,7 @@ const widArg = (v) => {
 
 function probe(bin) {
   return new Promise((resolve) => {
-    execFile(bin, ['--version'], { timeout: 5000, windowsHide: true }, (err, stdout) => {
+    execFile(bin, ['--version'], { timeout: 20000, windowsHide: true }, (err, stdout) => {
       resolve(err ? null : String(stdout).split('\n')[0].trim());
     });
   });

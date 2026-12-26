@@ -451,7 +451,7 @@ local function render()
   end
 
   -- dimming: full-frame while paused
-  if pScrim > 0 then add(shape(0, 0, { { 0, 0 }, { w, 0 }, { w, h }, { 0, h } }, C.black, 0.5 * pScrim, 0)) end
+  if pScrim > 0 then add(shape(0, 0, { { 0, 0 }, { w, 0 }, { w, h }, { 0, h } }, C.black, 0.22 * pScrim, 0)) end
 
   if S.ui > 0 then
     local op = S.ui
@@ -574,29 +574,22 @@ local function render()
     end
   end
 
-  -- big pause layer: chevron from the left, bars from below
+  -- paused: one small play disc that fades in; click it to resume (Back stays top left)
   if S.ms > 0 then
-    local bord = L.s * 0.035
-    local hovBack, hovPause = false, false
-    if S.paused and settled and not S.menu then
-      hovBack = region('big_back', L.back_hit[1], L.back_hit[2], L.back_hit[3], L.back_hit[4])
-      hovPause = region('big_pause', L.pause_hit[1], L.pause_hit[2], L.pause_hit[3], L.pause_hit[4])
-    end
-    local dxs = -(L.chevX + L.chevW + 60)
-    local cx = L.chevX + dxs * (1 - eChev)
-    add(chevron(cx, L.chevY, L.chevW, L.chevH, L.thick, bord, hovBack and C.accent or C.text, clamp(pChev * 3)))
+    local d = clamp(h * 0.11, 56, 104)
+    local cx, cy, op = w / 2, h / 2, clamp(S.ms / 160)
+    local hov = false
+    if S.paused and not S.menu then hov = region('big_pause', cx - d / 2, cy - d / 2, cx + d / 2, cy + d / 2) end
+    add(rrect(cx - d / 2, cy - d / 2, d, d, d / 2, hov and C.accent or C.black, (hov and 0.95 or 0.6) * op))
+    ic.play(cx + d * 0.03, cy, d * 0.42, C.text, op)
+  end
 
-    local dys = (h - L.pauseY) + 40
-    local by = L.pauseY + dys * (1 - eBars)
-    local op = clamp(pBars * 3)
-    local fill = hovPause and C.accent or C.text
-    local r = L.barW * 0.42
-    add(rrect(L.pauseX, by, L.barW, L.barH, r, fill, op))
-    add(rrect(L.pauseX + L.barW + L.barGap, by, L.barW, L.barH, r, fill, op))
-
-    if hovBack and settled then
-      add(text(L.chevX + L.chevW / 2, L.chevY + L.chevH + L.s * 0.3, 8, math.max(14, h * 0.026), C.text, 1, 'Back to Streamdex'))
-    end
+  -- keep text subtitles above the controls while they are on screen
+  local lift = S.ui > 0.5
+  if lift ~= S.lifted then
+    S.lifted = lift
+    S.sub_margin = S.sub_margin or mp.get_property_number('sub-margin-y') or 22
+    mp.set_property_number('sub-margin-y', lift and 130 or S.sub_margin)
   end
 
   if #lines == 0 then
