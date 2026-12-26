@@ -1122,3 +1122,8 @@ body.player-fs .player-stage { box-shadow: none; }
 .player-side-title strong, .player-drawer-sub { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 .pep-info { padding: 8px 12px 12px 42px; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
 .pep-info p { margin: 0 0 10px; }
+
+/* line Continue watching up with the grid: panel bleeds outward, same column gap */
+.continue { margin-inline: -16px; padding-inline: 16px; }
+.rail { gap: 18px; }
+.card .title { padding: 0; min-height: 0; flex: none; height: 2.7em; max-height: 2.7em; box-sizing: content-box; }
