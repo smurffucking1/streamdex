@@ -1134,3 +1134,11 @@ body.player-fs .player-stage { box-shadow: none; }
 .pep-card strong { display: block; font-size: 13px; overflow-wrap: anywhere; }
 .pep-card p { margin: 6px 0 10px; max-height: 7.5em; overflow-y: auto; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
 .pep-card-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* window buttons for the windowed player (hidden in fullscreen; macOS has its own) */
+.playerbar { display: none; }
+body.player-open:not(.player-fs):not(.plat-darwin) .playerbar { display: flex; justify-content: flex-end; position: fixed; inset: 0 0 auto; height: 32px; z-index: 50; background: #000; -webkit-app-region: drag; }
+body.player-open:not(.player-fs):not(.plat-darwin) .player { top: 32px; }
+.playerbar button { width: 46px; border: 0; background: transparent; color: #ddd; -webkit-app-region: no-drag; cursor: pointer; }
+.playerbar button:hover { background: rgba(255,255,255,.1); }
+.playerbar button[data-win="close"]:hover { background: #e81123; color: #fff; }

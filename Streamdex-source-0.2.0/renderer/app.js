@@ -2510,6 +2510,12 @@ function bind() {
   if (window.api.onMaximized) window.api.onMaximized(setMax);
   if (window.api.isMaximized) window.api.isMaximized().then(setMax);
   $('fsMin').addEventListener('click', () => window.api.minimize());
+  // The video is a native window drawn over the page, so the player's window buttons sit in their own strip above it.
+  $('playerBar').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    ({ min: window.api.minimize, max: window.api.toggleMaximize, close: window.api.closeWindow })[b.dataset.win]();
+  });
   $('fsToggle').addEventListener('click', () => {
     if (document.body.classList.contains('is-fs')) window.api.toggleFullscreen();
     else window.api.toggleMaximize();
