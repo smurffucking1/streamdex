@@ -161,7 +161,9 @@ function createPlayerWindow({ onKey, onResync } = {}) {
     const height = Math.max(1, Math.min(clampInt(rect.height, 1, c.height), c.height - y));
     placed = { x, y, width, height };
     if (host && !host.isDestroyed()) {
-      host.setBounds({ x: c.x + x, y: c.y + y, width, height });
+      const to = { x: c.x + x, y: c.y + y, width, height }, at = host.getBounds();
+      // Re-applying identical bounds repaints the video surface for nothing.
+      if (at.x !== to.x || at.y !== to.y || at.width !== to.width || at.height !== to.height) host.setBounds(to);
       // Chromium can repaint its surface above mpv after a resize; put mpv back on top.
       setTimeout(raise, 40);
     }
