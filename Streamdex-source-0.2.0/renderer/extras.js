@@ -107,8 +107,8 @@ const Extras = (() => {
     st.titles[t] = (st.titles[t] || 0) + d;
     for (const g of (c.entry || {}).genres || []) st.genres[g] = (st.genres[g] || 0) + d;
   }
-  function stats() {
-    const body = panel(`Viewing stats · ${inAnime() ? 'Anime' : 'Movies & TV'}`);
+  function stats(body) {
+    body.replaceChildren();
     const st = state.lib.prefs.stats || { secs: 0, titles: {}, genres: {} };
     const top = (o, name) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => el('div', { textContent: `${name(k)} · ${(v / 3600).toFixed(1)} h` }));
     const genreName = (g) => { const x = state.genres[g]; return (x && x.name) || g; };
@@ -116,20 +116,37 @@ const Extras = (() => {
       el('strong', { textContent: 'Most watched' }), ...top(st.titles, (k) => k), el('strong', { textContent: 'Favourite genres' }), ...top(st.genres, genreName));
   }
 
-  function subtitles() {
-    const body = panel(`Subtitle style · ${inAnime() ? 'Anime' : 'Movies & TV'}`);
-    const name = inAnime() ? 'subAnime' : 'subMain';
-    const cur = () => shared()[name] || {};
-    for (const [k, label, min, max, step, def] of [['scale', 'Size', 0.5, 2, 0.1, 1], ['pos', 'Height on screen (lower number is higher up)', 50, 100, 1, 100], ['border', 'Outline', 0, 6, 0.5, 3], ['delay', 'Delay in seconds', -10, 10, 0.1, 0]]) {
-      const input = el('input', { type: 'number', min, max, step, value: cur()[k] ?? def });
-      input.addEventListener('change', () => { shared()[name] = { ...cur(), [k]: Number(input.value) }; saveLib(); });
-      body.append(el('label', { className: 'field', textContent: label }, input));
+  function subtitles(body) {
+    body.replaceChildren();
+    for (const [name, title] of [['subMain', 'Movies & TV'], ['subAnime', 'Anime']]) {
+      const cur = () => shared()[name] || {};
+      const grid = el('div', { className: 'substyle' });
+      for (const [k, label, min, max, step, def] of [['scale', 'Size', 0.5, 2, 0.1, 1], ['pos', 'Height (lower is higher)', 50, 100, 1, 100], ['border', 'Outline', 0, 6, 0.5, 3], ['delay', 'Delay (seconds)', -10, 10, 0.1, 0]]) {
+        const input = el('input', { type: 'number', min, max, step, value: cur()[k] ?? def });
+        input.addEventListener('change', () => { shared()[name] = { ...cur(), [k]: Number(input.value) }; saveLib(); });
+        grid.append(el('label', {}, el('span', { textContent: label }), input));
+      }
+      body.append(el('strong', { textContent: title }), grid);
     }
     body.append(el('p', { className: 'hint', textContent: 'Applies from the next video. Styled anime subtitles may keep their own look.' }));
   }
 
-  const nav = document.querySelector('.rail-nav');
-  // A separate nav, so the view-switching handler on the main one never sees these.
-  if (nav) nav.after(el('nav', { className: 'rail-nav', 'aria-label': 'Tools' }, ...[['Calendar', calendar], ['Tonight', () => pick(0)], ['Stats', stats], ['Subtitle style', subtitles]].map(([t, fn]) => btn(t, fn, 'extras-nav'))));
+  // Put each tool where it belongs.
+  const settingsPanel = (tab, title) => {
+    const box = el('div', {});
+    const p = el('div', { className: 'panel' }, el('h3', { textContent: title }), box);
+    p.setAttribute('data-settings-panel', tab);
+    const anchor = document.querySelector(`[data-settings-panel="${tab}"]`);
+    if (anchor) { p.hidden = anchor.hidden; anchor.parentNode.append(p); }
+    return box;
+  };
+  const subBox = settingsPanel('playback', 'Subtitle style'), statBox = settingsPanel('data', 'Viewing stats');
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-view="settings"], [data-settings-tab]')) setTimeout(() => { subtitles(subBox); stats(statBox); });
+  });
+  const saved = document.querySelector('[data-tab="list"]');
+  if (saved) saved.parentNode.after(btn('Release calendar', calendar, 'btn secondary sm tool-btn'));
+  const lang = $('assistantLang');
+  if (lang) (lang.closest('label') || lang).after(btn('Pick something for tonight', () => pick(0), 'btn secondary sm tool-btn'));
   return { recap, beforePlay, watchOrder, track };
 })();

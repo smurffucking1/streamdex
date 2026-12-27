@@ -125,3 +125,7 @@ Streamdex is released under the MIT License; see `LICENSE`.
 Bundled mpv is GPL-2.0-or-later. See `THIRD_PARTY_NOTICES.md` and `licenses\`
 before redistributing a packaged build. The app is not endorsed or certified by
 TMDB.
+
+## One-click build (Windows)
+
+Put `mpv.exe` in the `mpv` folder, close Streamdex, then double-click `build.bat`. The installer and portable exe appear in `dist`.

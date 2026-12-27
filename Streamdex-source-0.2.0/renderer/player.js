@@ -137,7 +137,10 @@
       const active = n === current;
       const row = el('button', { className: `pep${active ? ' active' : ''}${watched ? ' done' : ''}`, type: 'button' });
       row.title = ep.name || `Episode ${n}`;
-      row.append(el('span', { className: 'pep-n', textContent: String(n).padStart(2, '0') }));
+      const thumb = el('span', { className: 'pep-thumb' });
+      if (ep.still_path) thumb.append(el('img', { src: `${IMG}w300${ep.still_path}`, alt: '', loading: 'lazy' }));
+      thumb.append(el('span', { className: 'pep-n', textContent: String(n) }));
+      row.append(thumb);
       const body = el('span', { className: 'pep-body' });
       body.append(el('strong', { textContent: ep.name || `Episode ${n}` }));
       const meta = [];

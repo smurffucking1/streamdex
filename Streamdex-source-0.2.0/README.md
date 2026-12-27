@@ -114,3 +114,7 @@ Bundled mpv is GPL-2.0-or-later; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICE
 - Window buttons and a drag strip in the windowed player.
 - Skip intro button, remembered stream choice per show, automatic fallback on failed streams, new-episode badges, Trending and Airing lists (TMDB data).
 - Category filters, release calendar, pick-for-tonight, recap, watch order, viewing stats and subtitle style.
+
+## One-click build (Windows)
+
+Put `mpv.exe` in the `mpv` folder, close Streamdex, then double-click `build.bat`. The installer and portable exe appear in `dist`.
