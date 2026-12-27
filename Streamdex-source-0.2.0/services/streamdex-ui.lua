@@ -426,6 +426,19 @@ local function draw_menu(M, op)
 end
 
 -- ---------- render ----------
+local function intro_end()
+  local pos = mp.get_property_number('time-pos')
+  if not pos then return nil end
+  if S.intro and pos >= S.intro[1] and pos < S.intro[2] - 2 then return S.intro[2] end
+  local ch = mp.get_property_native('chapter-list') or {}
+  for i = 1, #ch - 1 do
+    local t = (ch[i].title or ''):lower()
+    if (t:match('intro') or t:match('^opening') or t == 'op') and pos >= ch[i].time and pos < ch[i + 1].time - 2
+      and ch[i + 1].time - ch[i].time < 180 then return ch[i + 1].time end
+  end
+  return nil
+end
+
 local function render()
   last_draw = mp.get_time()
   local w, h = osd_size()
@@ -590,6 +603,14 @@ local function render()
     S.lifted = lift
     S.sub_margin = S.sub_margin or mp.get_property_number('sub-margin-y') or 22
     mp.set_property_number('sub-margin-y', lift and 130 or S.sub_margin)
+  end
+
+  if intro_end() then
+    local bw, bh = math.max(140, h * 0.2), math.max(38, h * 0.058)
+    local x, y = w - bw - w * 0.03, h * 0.72
+    local hov = region('skip_intro', x, y, x + bw, y + bh, true)
+    add(rrect(x, y, bw, bh, bh / 2, hov and C.accent or C.black, hov and 0.95 or 0.75))
+    add(text(x + bw / 2, y + bh / 2, 5, bh * 0.44, C.text, 1, 'Skip intro'))
   end
 
   if #lines == 0 then
@@ -767,6 +788,7 @@ end
 
 local function act(id, m)
   if id == 'back' or id == 'big_back' then go_back()
+  elseif id == 'skip_intro' then local t = intro_end(); if t then mp.commandv('seek', t, 'absolute') end
   elseif id == 'big_pause' or id == 'play' then mp.commandv('cycle', 'pause')
   elseif id == 'next' or id == 'credits_next' then mp.commandv('script-message', 'streamdex-next')
   elseif id == 'credits_cancel' then S.cr_dismissed, S.cr_deadline = true, nil; stop_card(); kick()
@@ -988,4 +1010,12 @@ mp.add_key_binding('b', 'streamdex-back', go_back)
 mp.add_key_binding('c', 'streamdex-subs', function() toggle_menu('subs'); poke() end)
 mp.add_key_binding('n', 'streamdex-next', function()
   if S.hasnext then mp.commandv('script-message', 'streamdex-next') end
+end)
+
+mp.register_script_message('streamdex-intro', function(a, b) S.intro = { tonumber(a) or 0, tonumber(b) or 0 }; kick() end)
+mp.register_event('start-file', function() S.intro = nil end)
+local intro_shown = false
+mp.observe_property('time-pos', 'number', function()
+  local now = intro_end() ~= nil
+  if now ~= intro_shown then intro_shown = now; kick() end
 end)

@@ -275,6 +275,7 @@ function createMpv({ getPath, dirs = [] }) {
       if (s.creditsAt) {
         const tok = s.loads;
         Promise.resolve().then(() => s.creditsAt()).then((r) => {
+          if (r && r.intro && tok === s.loads && !s.ended) ipc(s, 'script-message', 'streamdex-intro', String(r.intro.start), String(r.intro.end));
           if (r && r.start > 0 && tok === s.loads && !s.ended) ipc(s, 'script-message', 'streamdex-credits-at', String(r.start), String(r.length || 0));
         }).catch(() => { /* optional */ });
       }

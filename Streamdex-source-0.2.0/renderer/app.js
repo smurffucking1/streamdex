@@ -223,6 +223,14 @@ async function fetchBrowsePage(page) {
   const f = filters();
   const kinds = kindsFor(f).filter((k) => !f.genre || state.genres[f.genre][k]);
   if (!kinds.length) return { items: [], totalPages: 1 };
+  if (f.sort === 'airing' || f.sort.startsWith('trend_')) {
+    const path = (k) => (f.sort === 'airing' ? (k === 'tv' ? '/tv/on_the_air' : '/movie/now_playing') : `/trending/${k}/${f.sort.slice(6)}`);
+    const lists = await Promise.all(kinds.map((k) => tmdb(path(k), { page, language: 'en-US' })));
+    const rows = lists.map((r, i) => r.results.map((x) => normalize(x, kinds[i])));
+    const mixed = [];
+    for (let i = 0; i < Math.max(...rows.map((r) => r.length)); i++) for (const r of rows) if (r[i]) mixed.push(r[i]);
+    return { items: dropWatched(narrowItems(mixed.filter(inMode), f), f), totalPages: Math.min(500, Math.max(...lists.map((r) => r.total_pages || 1))) };
+  }
   const results = await Promise.all(kinds.map((k) => tmdb(`/discover/${k}`, discoverParams(k, f, page))));
   let items = results.flatMap((r, i) => r.results.map((x) => normalize(x, kinds[i]))).filter(inMode);
   if (kinds.length > 1) items.sort(mergeCmp(f));
@@ -410,9 +418,9 @@ async function quickPlay(item, t, btn, opts = {}) {
     const abs = tv ? seasons.filter((x) => x.season_number < t.s).reduce((a, x) => a + (x.episode_count || 0), 0) + t.e : null;
     const res = await window.api.getStreams({
       mode, kind: item.kind, tmdbId: item.id, imdb,
-      season: tv ? t.s : null, episode: tv ? t.e : null, abs, override: L.overrides[k] || null, firstUrl: true,
+      season: tv ? t.s : null, episode: tv ? t.e : null, abs, override: L.overrides[k] || null, firstUrl: !(L.prefs.picks || {})[k],
     });
-    const st = (res.groups || []).flatMap((g) => g.streams).find((x) => x.url);
+    const st = preferred(res.groups, (L.prefs.picks || {})[k]);
     if (!st) {
       if (opts.next) { tellPlayer(); toast('No playable stream found for the next episode.'); return false; }
       toast('No playable stream found. Opening details…'); openDetail(item); return false;
@@ -508,6 +516,8 @@ function card(item, rank, opts = {}) {
     c.append(m);
   }
   if (state.lib.fresh[k]) c.append(el('span', { className: 'badge new', textContent: `New S${state.lib.fresh[k]}` }));
+  const ne = (state.lib.prefs.newEps || {})[k];
+  if (ne && !state.lib.fresh[k] && !(((state.lib.episodes[k] || {})[ne.s]) || []).includes(ne.e)) c.append(el('span', { className: 'badge new', textContent: `New S${ne.s}·E${ne.e}` }));
   const poster = item.poster
     ? el('img', { className: 'poster', src: `${IMG}w500${item.poster}`, alt: '', loading: 'lazy' })
     : el('div', { className: 'poster empty', textContent: 'No poster' });
@@ -631,7 +641,12 @@ function renderChips() {
     b.addEventListener('click', () => { if (check) c.checked = false; else if (sel) c.selectedIndex = 0; else c.value = ''; onFilterChange(); });
     chips.push(b);
   }
-  box.replaceChildren(...chips);
+  const quick = state.query || state.source ? [] : [['popularity', 'Popular'], ['trend_day', 'Trending today'], ['trend_week', 'This week'], ['airing', 'Airing now'], ['rating', 'Top rated']].map(([v, t]) => {
+    const b = el('button', { type: 'button', className: `chip${$('fSort').value === v ? ' sel' : ''}`, textContent: t });
+    b.addEventListener('click', () => { $('fSort').value = v; $('fOrder').value = 'desc'; onFilterChange(); });
+    return b;
+  });
+  box.replaceChildren(...quick, ...chips);
 }
 
 async function load(reset) {
@@ -1412,7 +1427,9 @@ async function openDetail(item) {
       streamsBox.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
 
-    async function playStream(st) {
+    async function playStream(st, auto) {
+      const from = (((streamState && (streamState.res || streamState.partial)) || {}).groups || []).find((g) => g.streams.includes(st));
+      if (!auto && from) rememberPick(state.store.mode, k, from.addon, st);
       const tv = item.kind === 'tv';
       const p = state.lib.progress[progKey()];
       const start = p && p.pos > 30 && p.dur && p.pos / p.dur < 0.9 ? p.pos : 0;
@@ -1455,7 +1472,7 @@ async function openDetail(item) {
           if (pick) { pick.focus(); pick.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
           return;
         }
-        if (first) await playStream(first);
+        if (first) await playStream(preferred(streamState.res.groups, (state.lib.prefs.picks || {})[k]) || first, true);
         else {
           toast('No playable stream found. The stream list is open.');
           streamsBox.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -1630,6 +1647,21 @@ let nowPlaying = null, playSeq = 0;
 const flatStreams = (groups) => (groups || []).flatMap((g) => g.streams.filter((x) => x.url).map((st) => ({ addon: g.addon, st })));
 const plain = (s, n) => String(s || '').replace(/[\u{1F000}-\u{1FFFF}\u{2190}-\u{2BFF}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n);
 
+// The stream a person picks for a show is remembered; later episodes prefer the closest match.
+const streamSig = (addon, st) => ({ addon, group: st.bingeGroup || '', name: st.name || '', line: String(st.title || '').split('\n')[0] });
+function rememberPick(mode, k, addon, st) {
+  const P = state.store[mode].prefs;
+  P.picks = { ...(P.picks || {}), [k]: streamSig(addon, st) };
+  saveLib();
+}
+function preferred(groups, pref) {
+  const all = flatStreams(groups);
+  if (!pref) return all[0] && all[0].st;
+  const score = ({ addon, st }) => { const x = streamSig(addon, st); return (pref.group && x.group === pref.group ? 8 : 0) + (x.line === pref.line ? 4 : 0) + (x.name === pref.name ? 2 : 0) + (x.addon === pref.addon ? 1 : 0); };
+  const best = [...all].sort((a, b) => score(b) - score(a))[0];
+  return best && best.st;
+}
+
 function pushAlts() {
   const np = nowPlaying;
   if (!np) return;
@@ -1687,6 +1719,7 @@ async function handlePick(ev) {
   const i = Number(ev.index) - 1, pick = np.flat[i];
   if (!pick) return;
   np.cur = i;
+  rememberPick(c.mode, c.k, pick.addon, pick.st);
   try {
     const rect = typeof Player !== 'undefined' && Player.isOpen() ? Player.rect() : null;
     await window.api.play({ ...np.req, stream: pick.st, start: Math.max(0, Math.floor(ev.pos || 0) - 2), rect });
@@ -1756,6 +1789,14 @@ function onPlayback(ev) {
   if (ev.type !== 'ended') return;
   clearTimeout(progressSaveTimer);
   if (ev.failed) {
+    const np = nowPlaying, next = np && np.req.ctx.pk === c.pk && (np.tries || 0) < 3 && np.flat[np.cur + 1];
+    if (next && typeof Player !== 'undefined' && Player.isOpen()) {
+      np.tries = (np.tries || 0) + 1; np.cur += 1;
+      toast('That stream failed. Trying the next one…');
+      window.api.play({ ...np.req, stream: next.st, rect: Player.rect() }).then(pushAlts)
+        .catch(() => Player.failed('The next stream could not be started. Go back and choose another.'));
+      return;
+    }
     toast('The player could not play that stream. Try another one.');
     if (typeof Player !== 'undefined') {
       Player.failed('The player could not play that stream. It may have expired or the source may be offline.');
@@ -1979,6 +2020,24 @@ function onFilterChange() {
 
 /* ---------- new seasons ---------- */
 // At most every 12 hours, re-check tracked shows. A new aired season moves a finished show back to Watching.
+async function checkNewEpisodes() {
+  const recent = new Date(Date.now() - 8 * 86400000).toISOString().slice(0, 10);
+  const today = new Date().toISOString().slice(0, 10);
+  for (const m of MODES) {
+    const L = state.store[m];
+    if (Date.now() - (L.prefs.lastEpCheck || 0) < 6 * 3600 * 1000) continue;
+    const found = {};
+    for (const it of Object.values(L.watching).filter((x) => x.kind === 'tv').slice(0, 40)) {
+      try {
+        const e = (await tmdb(`/tv/${it.id}`, { language: 'en-US' })).last_episode_to_air;
+        if (e && e.air_date >= recent && e.air_date <= today) found[key(it)] = { s: e.season_number, e: e.episode_number };
+      } catch { /* next time */ }
+    }
+    L.prefs.newEps = found; L.prefs.lastEpCheck = Date.now();
+  }
+  saveLib(); refreshLibView();
+}
+
 async function checkNewSeasons() {
   const now = Date.now();
   const today = new Date().toISOString().slice(0, 10);
@@ -2762,7 +2821,7 @@ async function init() {
   const last = ['home', 'recents', 'saved', 'assistant'].includes(shared().lastView) ? shared().lastView : 'home';
   const first = sv === 'last' ? last : (['home', 'recents', 'saved', 'assistant'].includes(sv) ? sv : 'home');
   setView(first);
-  setTimeout(() => { checkNewSeasons(); backfillMeta(); }, 2500);   // quiet housekeeping once the UI is up
+  setTimeout(() => { checkNewSeasons().then(checkNewEpisodes); backfillMeta(); }, 2500);   // quiet housekeeping once the UI is up
 }
 
 bind();

@@ -38,4 +38,15 @@ function pick(json) {
   return best;
 }
 
-module.exports = { creditsStart, pick };
+async function intro(mal, episode, fetchFn = (...a) => fetch(...a)) {
+  try {
+    const res = await fetchFn(`${API}/${Number(mal)}/${Number(episode)}?types[]=op&types[]=mixed-op&episodeLength=0`, {
+      signal: AbortSignal.timeout(6000), headers: { accept: 'application/json' },
+    });
+    if (!res.ok) return null;
+    const hit = ((await res.json()).results || []).map((r) => r.interval || {}).find((v) => v.endTime > v.startTime);
+    return hit ? { start: Number(hit.startTime), end: Number(hit.endTime) } : null;
+  } catch { return null; }
+}
+
+module.exports = { creditsStart, intro, pick };

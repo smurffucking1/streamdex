@@ -477,8 +477,8 @@ function creditsLookup(req, ctx) {
   return async () => {
     try { await animeMap.ensure(); } catch { return null; }
     for (const m of animeMap.malCandidates(q)) {
-      const r = await aniskip.creditsStart(m.mal, m.episode);
-      if (r) return r;
+      const [r, op] = await Promise.all([aniskip.creditsStart(m.mal, m.episode), aniskip.intro(m.mal, m.episode)]);
+      if (r || op) return { ...(r || { start: 0, length: 0 }), intro: op };
     }
     return null;
   };

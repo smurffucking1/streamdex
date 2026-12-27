@@ -90,6 +90,7 @@ function normalizeStreams(arr) {
       url: httpUrl(s.url),
       infoHash: HASH_RE.test(s.infoHash || '') ? s.infoHash.toLowerCase() : '',
       headers: cleanHeaders(proxy),
+      bingeGroup: str(hints.bingeGroup, 200),
       subtitles: (Array.isArray(s.subtitles) ? s.subtitles : []).slice(0, 10)
         .map((x) => ({ url: httpUrl(x && x.url), lang: str(x && x.lang, 20) })).filter((x) => x.url),
       externalUrl: httpUrl(s.externalUrl),
