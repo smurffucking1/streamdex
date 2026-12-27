@@ -1,8 +1,8 @@
 NOTE FROM CREATOR
 there is no bundled media of any kind; everything is either through localised stremio addons or external (there are options to watch externally on netflix etc)
 
+create issue post if theres issues
 
-issues can be sent to https://discord.gg/SA56PEFwaz
 
 suggestions and contributions are greatly appreciated!
 # Streamdex
