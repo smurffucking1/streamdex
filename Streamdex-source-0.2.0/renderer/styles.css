@@ -1142,3 +1142,10 @@ body.player-open:not(.player-fs):not(.plat-darwin) .player { top: 32px; }
 .playerbar button { width: 46px; border: 0; background: transparent; color: #ddd; -webkit-app-region: no-drag; cursor: pointer; }
 .playerbar button:hover { background: rgba(255,255,255,.1); }
 .playerbar button[data-win="close"]:hover { background: #e81123; color: #fff; }
+
+.extras { width: min(560px, 92vw); max-height: 80vh; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); }
+.extras::backdrop { background: #000a; }
+.extras-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.extras-body > * { margin: 8px 0; }
+.extras-row { display: block; width: 100%; text-align: left; white-space: pre-wrap; padding: 9px 10px; border: 0; border-radius: 8px; background: rgba(127,127,127,.1); color: inherit; cursor: pointer; }
+.extras .field { display: flex; justify-content: space-between; gap: 12px; }

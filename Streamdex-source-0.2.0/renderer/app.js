@@ -223,6 +223,11 @@ async function fetchBrowsePage(page) {
   const f = filters();
   const kinds = kindsFor(f).filter((k) => !f.genre || state.genres[f.genre][k]);
   if (!kinds.length) return { items: [], totalPages: 1 };
+  const cat = { cat_kdrama: ['ko', 18], cat_jdrama: ['ja', 18], cat_cdrama: ['zh', 18], cat_reality: ['', 10764], cat_talk: ['', 10767], cat_docs: ['', 99] }[f.sort];
+  if (cat) {
+    const r = await tmdb('/discover/tv', { page, language: 'en-US', sort_by: 'popularity.desc', include_adult: false, with_genres: cat[1], ...(cat[0] ? { with_original_language: cat[0] } : {}) });
+    return { items: dropWatched(r.results.map((x) => normalize(x, 'tv')).filter(inMode), f), totalPages: Math.min(500, r.total_pages || 1) };
+  }
   if (f.sort === 'airing' || f.sort.startsWith('trend_')) {
     const path = (k) => (f.sort === 'airing' ? (k === 'tv' ? '/tv/on_the_air' : '/movie/now_playing') : `/trending/${k}/${f.sort.slice(6)}`);
     const lists = await Promise.all(kinds.map((k) => tmdb(path(k), { page, language: 'en-US' })));
@@ -641,7 +646,7 @@ function renderChips() {
     b.addEventListener('click', () => { if (check) c.checked = false; else if (sel) c.selectedIndex = 0; else c.value = ''; onFilterChange(); });
     chips.push(b);
   }
-  const quick = state.query || state.source ? [] : [['popularity', 'Popular'], ['trend_day', 'Trending today'], ['trend_week', 'This week'], ['airing', 'Airing now'], ['rating', 'Top rated']].map(([v, t]) => {
+  const quick = state.query || state.source ? [] : [['popularity', 'Popular'], ['trend_day', 'Trending today'], ['trend_week', 'This week'], ['airing', 'Airing now'], ['rating', 'Top rated'], ...(inAnime() ? [] : [['cat_kdrama', 'K-drama'], ['cat_jdrama', 'J-drama'], ['cat_cdrama', 'C-drama'], ['cat_reality', 'Reality'], ['cat_talk', 'Talk shows'], ['cat_docs', 'Documentaries']])].map(([v, t]) => {
     const b = el('button', { type: 'button', className: `chip${$('fSort').value === v ? ' sel' : ''}`, textContent: t });
     b.addEventListener('click', () => { $('fSort').value = v; $('fOrder').value = 'desc'; onFilterChange(); });
     return b;
@@ -1544,6 +1549,14 @@ async function openDetail(item) {
       b.addEventListener('click', () => { const t = target(); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
       actionsRow.append(b);
     }
+    const order = el('button', { className: 'btn ghost sm', type: 'button', textContent: 'Watch order' });
+    order.addEventListener('click', () => Extras.watchOrder(entry));
+    actionsRow.append(order);
+    if (item.kind === 'tv') {
+      const rc = el('button', { className: 'btn ghost sm', type: 'button', textContent: 'Recap' });
+      rc.addEventListener('click', () => { const t = continueTarget(item); if (t) Extras.recap(entry, t.s, t.e); else toast('You are up to date with this show.'); });
+      actionsRow.append(rc);
+    }
     actionsRow.append(links);
 
     const body = el('div', { className: 'body' },
@@ -1682,6 +1695,7 @@ async function startPlayback(req, q, groups, stream, complete) {
   nowPlaying = { req, q, flat, cur: idx >= 0 ? idx : 0, seq: ++playSeq };
   if (idx < 0) nowPlaying.flat.unshift({ addon: 'Current', st: stream });
   const seq = nowPlaying.seq;
+  if (typeof Extras !== 'undefined' && !(typeof Player !== 'undefined' && Player.isOpen())) await Extras.beforePlay(req.ctx);
   // The player view owns the video rectangle, so it must be visible before mpv is attached to it.
   if (typeof Player !== 'undefined') Player.open(req);
   await new Promise((resolve) => {
@@ -1771,6 +1785,7 @@ function onPlayback(ev) {
   }
   if (ev.type === 'progress') {
     if (typeof Player !== 'undefined') Player.progress(ev);
+    Extras.track(c, ev);
     // Mark watched during playback, once it has stayed past 90% for 5s (so a stray scrub doesn't count).
     if (!reachedEnd(ev)) overSince.delete(c.pk);
     else if (!counted.has(c.pk)) {

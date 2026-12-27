@@ -43,6 +43,9 @@ const widArg = (v) => {
 
 const audioList = (v) => (/^[a-z]{2,3}(,[a-z]{2,3})*$/.test(String(v || '')) ? String(v) : '');
 
+const subProps = (s = {}) => [['sub-scale', s.scale, 0.5, 2], ['sub-pos', s.pos, 50, 100], ['sub-border-size', s.border, 0, 6], ['sub-delay', s.delay, -10, 10]]
+  .filter(([, v]) => Number.isFinite(v)).map(([p, v, lo, hi]) => [p, Math.min(hi, Math.max(lo, v))]);
+
 function probe(bin) {
   return new Promise((resolve) => {
     execFile(bin, ['--version'], { timeout: 20000, windowsHide: true }, (err, stdout) => {
@@ -167,6 +170,7 @@ function createMpv({ getPath, dirs = [] }) {
     c('script-message', 'streamdex-tail', String(tailSecs(o.tail)));
     c('set_property', 'alang', audioList(o.audioLang).split(',').filter(Boolean));
     if (audioList(o.audioLang)) c('set_property', 'aid', 'auto');
+    for (const [p, v] of subProps(o.subStyle)) c('set_property', p, v);
     c('loadfile', url, 'replace');
     c('set_property', 'pause', false);
     return true;
@@ -224,6 +228,7 @@ function createMpv({ getPath, dirs = [] }) {
     const lang = String(opts.lang || '');
     const alang = audioList(opts.audioLang);
     if (alang) args.push(`--alang=${alang}`);
+    for (const [p, v] of subProps(opts.subStyle)) args.push(`--${p}=${v}`);
     if (/^[a-z]{2,3}(-[a-z0-9]+)?$/i.test(lang)) args.push(`--slang=${[...new Set([lang, lang.slice(0, 2)])].join(',')}`);
     // Streamdex's own UI replaces the stock OSC. --load-scripts=no also keeps auto-loaded UIs such as uosc out of
     // these sessions (your normal mpv is unchanged). Delete the next block to go back to plain mpv / uosc.
